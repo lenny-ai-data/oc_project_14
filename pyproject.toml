@@ -1,0 +1,14 @@
+[project]
+name = "p14-triage-medical"
+version = "0.1.0"
+description = "POC d'un agent de triage médical : Qwen3-1.7B affiné par SFT, LoRA et DPO"
+authors = [{ name = "L. Jacquinot" }]
+requires-python = ">=3.13"
+dependencies = [
+    # Donnees
+    "datasets",
+    "huggingface-hub",
+]
+
+[tool.uv]
+package = false
