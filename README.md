@@ -7,8 +7,13 @@ POC d'un agent IA d'aide au triage aux urgences pour le Centre Hospitalier Saint
 ```
 P14/
 ├── download_data.py   # téléchargement des sources brutes
+├── schema.py          # schéma commun des jeux SFT et DPO
+├── format_data.py     # mise au schéma commun
+├── docs/
+│   └── donnees_etape1.md      # détail de la préparation des données
 ├── data/              # non versionné
-│   └── raw/           # sources brutes, jamais modifiées
+│   ├── raw/           # sources brutes, jamais modifiées
+│   └── formatted/     # sft.jsonl et dpo.jsonl au schéma commun
 ├── pyproject.toml
 └── uv.lock
 ```
@@ -37,3 +42,6 @@ Chaque étape est un script, à lancer dans cet ordre avec `uv run python -m <sc
 | Script | Rôle | Résultat |
 |---|---|---|
 | `download_data` | Télécharge les sources (environ 1 Go, sans compte Hugging Face) | 4 sources |
+| `format_data` | Met les sources au même schéma, sans filtrer | 50 090 exemples SFT, 112 362 paires DPO |
+
+Détail du schéma commun : [docs/donnees_etape1.md](docs/donnees_etape1.md).
