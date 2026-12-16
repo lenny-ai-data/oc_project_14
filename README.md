@@ -9,11 +9,13 @@ P14/
 ├── download_data.py   # téléchargement des sources brutes
 ├── schema.py          # schéma commun des jeux SFT et DPO
 ├── format_data.py     # mise au schéma commun
+├── select_data.py     # sélection des exemples SFT et des paires DPO
 ├── docs/
 │   └── donnees_etape1.md      # détail de la préparation des données
 ├── data/              # non versionné
 │   ├── raw/           # sources brutes, jamais modifiées
-│   └── formatted/     # sft.jsonl et dpo.jsonl au schéma commun
+│   ├── formatted/     # sft.jsonl et dpo.jsonl au schéma commun
+│   └── selected/      # exemples SFT et paires DPO retenus
 ├── pyproject.toml
 └── uv.lock
 ```
@@ -43,5 +45,6 @@ Chaque étape est un script, à lancer dans cet ordre avec `uv run python -m <sc
 |---|---|---|
 | `download_data` | Télécharge les sources (environ 1 Go, sans compte Hugging Face) | 4 sources |
 | `format_data` | Met les sources au même schéma, sans filtrer | 50 090 exemples SFT, 112 362 paires DPO |
+| `select_data` | Filtre et tire au hasard (graine 42), tests officiels mis de côté | 5 000 exemples SFT, moitié français, moitié anglais<br>3 000 paires DPO, en anglais |
 
-Détail du schéma commun : [docs/donnees_etape1.md](docs/donnees_etape1.md).
+Schéma commun et critères de sélection : [docs/donnees_etape1.md](docs/donnees_etape1.md).

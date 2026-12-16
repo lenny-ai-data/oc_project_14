@@ -8,6 +8,7 @@ dependencies = [
     # Donnees
     "datasets",
     "huggingface-hub",
+    "pandas",
 ]
 
 [tool.uv]
