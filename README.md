@@ -10,12 +10,14 @@ P14/
 ├── schema.py          # schéma commun des jeux SFT et DPO
 ├── format_data.py     # mise au schéma commun
 ├── select_data.py     # sélection des exemples SFT et des paires DPO
+├── split_data.py      # découpage train / validation / test et jeux d'évaluation
 ├── docs/
 │   └── donnees_etape1.md      # détail de la préparation des données
 ├── data/              # non versionné
 │   ├── raw/           # sources brutes, jamais modifiées
 │   ├── formatted/     # sft.jsonl et dpo.jsonl au schéma commun
-│   └── selected/      # exemples SFT et paires DPO retenus
+│   ├── selected/      # exemples SFT et paires DPO retenus
+│   └── splits/        # jeux d'entraînement et d'évaluation
 ├── pyproject.toml
 └── uv.lock
 ```
@@ -46,5 +48,8 @@ Chaque étape est un script, à lancer dans cet ordre avec `uv run python -m <sc
 | `download_data` | Télécharge les sources (environ 1 Go, sans compte Hugging Face) | 4 sources |
 | `format_data` | Met les sources au même schéma, sans filtrer | 50 090 exemples SFT, 112 362 paires DPO |
 | `select_data` | Filtre et tire au hasard (graine 42), tests officiels mis de côté | 5 000 exemples SFT, moitié français, moitié anglais<br>3 000 paires DPO, en anglais |
+| `split_data` | Découpe en 85 / 5 / 10 et prépare les jeux d'évaluation | SFT : 4 250 / 251 / 499<br>DPO : 2 550 / 150 / 300<br>Évaluation : 500 QCM cliniques, 777 paires d'experts |
 
-Schéma commun et critères de sélection : [docs/donnees_etape1.md](docs/donnees_etape1.md).
+- **Pas de fuite entre les jeux** : le découpage se fait par groupe. Un cas clinique ou une question ne se trouve que dans un seul fichier.
+
+Schéma commun, critères de sélection et jeux d'évaluation : [docs/donnees_etape1.md](docs/donnees_etape1.md).
