@@ -13,7 +13,8 @@ P14/
 ├── split_data.py      # découpage train / validation / test et jeux d'évaluation
 ├── anonymize_data.py  # anonymisation avec Presidio
 ├── docs/
-│   └── donnees_etape1.md      # détail de la préparation des données
+│   ├── donnees_etape1.md      # détail de la préparation des données
+│   └── rgpd_tracabilite.md   # trace des transformations et note RGPD
 ├── data/              # non versionné
 │   ├── raw/           # sources brutes, jamais modifiées
 │   ├── formatted/     # sft.jsonl et dpo.jsonl au schéma commun
@@ -58,4 +59,4 @@ Chaque étape est un script, à lancer dans cet ordre avec `uv run python -m <sc
 - **Anonymisation** : les noms sont masqués dans les conversations de vrais patients, les e-mails et téléphones partout. Chaque valeur est remplacée par son type (`<PERSON>`), sans retour possible. Dates, durées et âges sont gardés, car utiles au triage.
 - **Contrôle à la main** : 10 vrais noms sur 12 sont masqués (rappel), et 13 remplacements sur 100 sont de vrais noms (précision), les autres étant surtout des médicaments et des sigles. Pour ce POC, la protection des patients passe avant les termes médicaux abîmés.
 
-Critères de sélection, entités retenues et stratégies de masquage comparées : [docs/donnees_etape1.md](docs/donnees_etape1.md).
+Critères de sélection, entités retenues et stratégies de masquage comparées : [docs/donnees_etape1.md](docs/donnees_etape1.md). Traçabilité ligne par ligne et note RGPD : [docs/rgpd_tracabilite.md](docs/rgpd_tracabilite.md).

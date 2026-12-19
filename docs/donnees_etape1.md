@@ -1,6 +1,6 @@
 # Étape 1 : préparation des données
 
-Détail de la préparation du dataset : sélection, découpage et anonymisation. Les sources et les commandes sont résumées dans le [README](../README.md).
+Détail de la préparation du dataset : sélection, découpage et anonymisation. Les sources et les commandes sont résumées dans le [README](../README.md), la trace des transformations et la note RGPD dans [rgpd_tracabilite.md](rgpd_tracabilite.md).
 
 ## Schéma commun
 
