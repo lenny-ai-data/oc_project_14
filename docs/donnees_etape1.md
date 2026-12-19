@@ -1,6 +1,6 @@
 # Étape 1 : préparation des données
 
-Détail de la préparation du dataset : sélection, découpage et anonymisation. Les sources et les commandes sont résumées dans le [README](../README.md), la trace des transformations et la note RGPD dans [rgpd_tracabilite.md](rgpd_tracabilite.md).
+Détail de la préparation du dataset : sélection, découpage, anonymisation et publication. Les sources et les commandes sont résumées dans le [README](../README.md), la trace des transformations et la note RGPD dans [rgpd_tracabilite.md](rgpd_tracabilite.md).
 
 ## Schéma commun
 
@@ -10,21 +10,7 @@ uv run python -m format_data
 
 Les sources sont mises au même schéma, sans filtrer d'exemple. Le jeu SFT (`prompt`, `completion`) réunit MediQAl, FrenchMedMCQA et MedQuAD : 50 090 exemples. Le jeu DPO (`prompt`, `chosen`, `rejected`, `chosen_score`, `rejected_score`) vient d'UltraMedical-Preference : 112 362 paires.
 
-Le `group_id` est identique pour un même cas clinique ou une même question : ces exemples doivent rester dans le même découpage. Pour `symptoms`, `medical_history` et `vital_signs`, `null` veut dire « pas encore extraits » et `[]` « rien de mentionné ».
-
-| Champ | Rôle |
-|---|---|
-| `prompt` | Question ou consigne |
-| `completion` | Réponse attendue (SFT, `eval_clinical`) |
-| `chosen`, `rejected` | Réponse préférée et réponse rejetée (DPO, `eval_preferences`) |
-| `chosen_score`, `rejected_score` | Notes des deux réponses |
-| `id` | Source, sous-ensemble et numéro de ligne dans le fichier source |
-| `source`, `source_subset`, `source_split` | Origine de l'exemple et découpage officiel |
-| `language` | `fr` ou `en` |
-| `group_id` | Identique pour un même cas clinique ou une même question |
-| `confidence` | `high` : correction d'examen ou site du NIH<br>`medium` : paire revue par des experts<br>`low` : paire notée par GPT-4 |
-| `has_clinical_case` | La question s'appuie sur un cas clinique (`null` : inconnu) |
-| `symptoms`, `medical_history`, `vital_signs` | Symptômes, antécédents, constantes (`null` : pas encore extraits) |
+Les champs sont décrits dans la [fiche du dataset](dataset_card.md#schéma). Le `group_id` est identique pour un même cas clinique ou une même question : ces exemples doivent rester dans le même découpage. Pour `symptoms`, `medical_history` et `vital_signs`, `null` veut dire « pas encore extraits » et `[]` « rien de mentionné ».
 
 ## Sélection
 
@@ -125,3 +111,19 @@ Presidio propose plusieurs opérateurs. Sur une phrase inventée, avec les entit
 ### Arbitrage et limite
 
 Pour ce POC, la protection des patients passe avant les termes médicaux abîmés. Environ 2 200 termes médicaux sont remplacés à tort, mais uniquement dans les paires DPO issues des conversations, et sur la réponse préférée comme sur la réponse rejetée. Les sources sont déjà publiques, ce passage ajoute une protection. Avant une mise en production, il faudrait un détecteur d'entités entraîné sur des textes médicaux, une liste de médicaments à protéger et une relecture humaine sur un échantillon plus large.
+
+## Publication
+
+```bash
+uv run python -m publish_data
+```
+
+Le script envoie les 8 fichiers de `data/anonymized/` et la fiche [dataset_card.md](dataset_card.md) dans un dépôt Hugging Face privé, en un seul commit : [lenny-ai-data/chsa-triage-medical-bilingue](https://huggingface.co/datasets/lenny-ai-data/chsa-triage-medical-bilingue). La note de contrôle interne n'est jamais envoyée. Il faut être connecté à Hugging Face avec un jeton en écriture (`hf auth login`).
+
+Le dataset est publié sous licence CC BY 4.0, la plus exigeante des licences des sources (CC BY 4.0, Apache 2.0, MIT, aucune en partage à l'identique). La fiche cite chaque source et liste les modifications apportées. Il se charge en 4 configurations :
+
+```python
+from datasets import load_dataset
+
+sft = load_dataset("lenny-ai-data/chsa-triage-medical-bilingue", "sft")  # ou dpo, eval_clinical, eval_preferences
+```

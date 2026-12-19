@@ -12,8 +12,10 @@ P14/
 ├── select_data.py     # sélection des exemples SFT et des paires DPO
 ├── split_data.py      # découpage train / validation / test et jeux d'évaluation
 ├── anonymize_data.py  # anonymisation avec Presidio
+├── publish_data.py    # publication du dataset sur Hugging Face
 ├── docs/
 │   ├── donnees_etape1.md      # détail de la préparation des données
+│   ├── dataset_card.md       # fiche du dataset publiée sur Hugging Face
 │   └── rgpd_tracabilite.md   # trace des transformations et note RGPD
 ├── data/              # non versionné
 │   ├── raw/           # sources brutes, jamais modifiées
@@ -54,9 +56,10 @@ Chaque étape est un script, à lancer dans cet ordre avec `uv run python -m <sc
 | `select_data` | Filtre et tire au hasard (graine 42), tests officiels mis de côté | 5 000 exemples SFT, moitié français, moitié anglais<br>3 000 paires DPO, en anglais |
 | `split_data` | Découpe en 85 / 5 / 10 et prépare les jeux d'évaluation | SFT : 4 250 / 251 / 499<br>DPO : 2 550 / 150 / 300<br>Évaluation : 500 QCM cliniques, 777 paires d'experts |
 | `anonymize_data` | Masque les données personnelles avec [Presidio](https://microsoft.github.io/presidio/) (4 minutes) | 2 546 noms, 34 téléphones, 4 e-mails remplacés |
+| `publish_data` | Envoie les 8 fichiers et la fiche sur Hugging Face (`hf auth login`, jeton en écriture) | Dépôt privé, CC BY 4.0 |
 
 - **Pas de fuite entre les jeux** : le découpage se fait par groupe. Un cas clinique ou une question ne se trouve que dans un seul fichier.
 - **Anonymisation** : les noms sont masqués dans les conversations de vrais patients, les e-mails et téléphones partout. Chaque valeur est remplacée par son type (`<PERSON>`), sans retour possible. Dates, durées et âges sont gardés, car utiles au triage.
-- **Contrôle à la main** : 10 vrais noms sur 12 sont masqués (rappel), et 13 remplacements sur 100 sont de vrais noms (précision), les autres étant surtout des médicaments et des sigles. Pour ce POC, la protection des patients passe avant les termes médicaux abîmés.
+- **Contrôle à la main** : 10 vrais noms sur 12 sont masqués (rappel), et 13 remplacements sur 100 sont de vrais noms (précision), les autres étant surtout des médicaments et des sigles. Pour ce POC, la protection des patients passe avant les termes médicaux abîmés. Le dataset reste donc en dépôt privé.
 
 Critères de sélection, entités retenues et stratégies de masquage comparées : [docs/donnees_etape1.md](docs/donnees_etape1.md). Traçabilité ligne par ligne et note RGPD : [docs/rgpd_tracabilite.md](docs/rgpd_tracabilite.md).
