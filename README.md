@@ -13,10 +13,14 @@ P14/
 ├── split_data.py      # découpage train / validation / test et jeux d'évaluation
 ├── anonymize_data.py  # anonymisation avec Presidio
 ├── publish_data.py    # publication du dataset sur Hugging Face
+├── model_utils.py     # gabarit, consignes système, chargement du modèle, suivi MLflow
+├── evaluate.py        # évaluation d'un modèle sur les jeux d'évaluation finale
 ├── docs/
 │   ├── donnees_etape1.md      # détail de la préparation des données
 │   ├── dataset_card.md       # fiche du dataset publiée sur Hugging Face
+│   ├── explorations_etape2.md # essais SFT / DPO et choix de la recette
 │   └── rgpd_tracabilite.md   # trace des transformations et note RGPD
+├── mlruns/            # suivi MLflow, non versionné
 ├── data/              # non versionné
 │   ├── raw/           # sources brutes, jamais modifiées
 │   ├── formatted/     # sft.jsonl et dpo.jsonl au schéma commun
@@ -63,3 +67,27 @@ Chaque étape est un script, à lancer dans cet ordre avec `uv run python -m <sc
 - **Contrôle à la main** : 10 vrais noms sur 12 sont masqués (rappel), et 13 remplacements sur 100 sont de vrais noms (précision), les autres étant surtout des médicaments et des sigles. Pour ce POC, la protection des patients passe avant les termes médicaux abîmés. Le dataset reste donc en dépôt privé.
 
 Critères de sélection, entités retenues et stratégies de masquage comparées : [docs/donnees_etape1.md](docs/donnees_etape1.md). Traçabilité ligne par ligne et note RGPD : [docs/rgpd_tracabilite.md](docs/rgpd_tracabilite.md).
+
+## Modèle
+
+Évaluer un modèle, avec un suivi des runs dans MLflow :
+
+```bash
+uv run python -m evaluate --name base [--system-prompts] [--adapters <adaptateur> ...]
+# suivi des runs sur http://localhost:5000
+uv run mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db
+```
+
+**Fin de réponse** : le modèle termine par `<|endoftext|>` et non par `<|im_end|>`. Dans Qwen3-1.7B-Base, ce dernier n'a jamais été entraîné et LoRA ne le modifie pas : le modèle ne saurait pas s'arrêter.
+
+### Seuils d'acceptation
+
+Seuils fixés avant l'entraînement :
+
+| Critère | Seuil |
+|---|---|
+| QCM lisibles | 95 % au minimum |
+| Perplexité du SFT | 10 % sous le modèle de base au minimum |
+| Préférence des experts, DPO par rapport au SFT | + 2 points au minimum |
+| QCM à réponse unique | Au-dessus du hasard (20 %) |
+| Urgences vitales sous-évaluées | 0 |

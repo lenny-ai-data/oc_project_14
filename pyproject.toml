@@ -13,6 +13,13 @@ dependencies = [
     "pandas",
     "presidio-analyzer",
     "presidio-anonymizer",
+    # Entrainement
+    "accelerate",
+    "mlflow",
+    "peft",
+    "torch",
+    "transformers",
+    "trl",
 ]
 
 [tool.uv]

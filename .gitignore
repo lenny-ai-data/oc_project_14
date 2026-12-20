@@ -5,3 +5,6 @@ livrables/
 projet/
 .env
 CONSIGNE.md
+mlruns/
+mlruns_nuit/
+outputs_nuit/
