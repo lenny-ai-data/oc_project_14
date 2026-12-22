@@ -15,12 +15,14 @@ P14/
 ├── publish_data.py    # publication du dataset sur Hugging Face
 ├── model_utils.py     # gabarit, consignes système, chargement du modèle, suivi MLflow
 ├── evaluate.py        # évaluation d'un modèle sur les jeux d'évaluation finale
+├── train_sft.py       # SFT avec LoRA
 ├── docs/
 │   ├── donnees_etape1.md      # détail de la préparation des données
 │   ├── dataset_card.md       # fiche du dataset publiée sur Hugging Face
 │   ├── explorations_etape2.md # essais SFT / DPO et choix de la recette
 │   └── rgpd_tracabilite.md   # trace des transformations et note RGPD
 ├── mlruns/            # suivi MLflow, non versionné
+├── models/            # adaptateurs LoRA et checkpoints, non versionné
 ├── data/              # non versionné
 │   ├── raw/           # sources brutes, jamais modifiées
 │   ├── formatted/     # sft.jsonl et dpo.jsonl au schéma commun
@@ -70,13 +72,16 @@ Critères de sélection, entités retenues et stratégies de masquage comparées
 
 ## Modèle
 
-Évaluer un modèle, avec un suivi des runs dans MLflow :
+Évaluer un modèle ou l'entraîner, avec un suivi des runs dans MLflow :
 
 ```bash
 uv run python -m evaluate --name base [--system-prompts] [--adapters <adaptateur> ...]
+uv run python -m train_sft --name <run> [--rank 64] [--lr 1e-4] [--epochs 2] [--system-prompts] [--resume]
 # suivi des runs sur http://localhost:5000
 uv run mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db
 ```
+
+1. **SFT avec LoRA** : le meilleur checkpoint est celui qui a la plus faible perte de validation.
 
 **Fin de réponse** : le modèle termine par `<|endoftext|>` et non par `<|im_end|>`. Dans Qwen3-1.7B-Base, ce dernier n'a jamais été entraîné et LoRA ne le modifie pas : le modèle ne saurait pas s'arrêter.
 
