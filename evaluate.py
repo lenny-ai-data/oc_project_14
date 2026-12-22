@@ -119,14 +119,32 @@ def evaluate_perplexity(model, tokenizer, system_prompts: bool) -> dict:
     return {"test_perplexity": float(torch.exp(torch.tensor(-mean_logprob)))}
 
 
-def evaluate_preferences(model, tokenizer, system_prompts: bool) -> dict:
-    """Paires revues par des experts : part où la réponse préférée a la meilleure log-probabilité moyenne par token."""
+def preference_logprobs(model, tokenizer, system_prompts: bool) -> tuple[list, list]:
+    """Log-probabilités (somme, nombre de tokens) des réponses préférées et rejetées d'eval_preferences."""
     dataset = load_split("eval_preferences")
     prompts = [build_prompt(tokenizer, e["prompt"], system_prompts) for e in dataset]
     chosen = completion_logprobs(model, tokenizer, prompts, [e["chosen"] + "<|endoftext|>" for e in dataset])
     rejected = completion_logprobs(model, tokenizer, prompts, [e["rejected"] + "<|endoftext|>" for e in dataset])
+    return chosen, rejected
+
+
+def evaluate_preferences(model, tokenizer, system_prompts: bool, reference=None) -> dict:
+    """Paires revues par des experts : préférence absolue et, avec une référence, récompense implicite du DPO."""
+    chosen, rejected = preference_logprobs(model, tokenizer, system_prompts)
+
+    # Préférence absolue : réponse préférée plus probable, en moyenne par token
     wins = [c_sum / c_len > r_sum / r_len for (c_sum, c_len), (r_sum, r_len) in zip(chosen, rejected)]
-    return {"expert_preference": sum(wins) / len(wins)}
+    metrics = {"expert_preference": sum(wins) / len(wins)}
+
+    # Récompense implicite : le modèle augmente plus la probabilité de la préférée que la référence
+    if reference is not None:
+        ref_chosen, ref_rejected = preference_logprobs(reference, tokenizer, system_prompts)
+        margins = [
+            (c - rc) - (r - rr)
+            for (c, _), (r, _), (rc, _), (rr, _) in zip(chosen, rejected, ref_chosen, ref_rejected)
+        ]
+        metrics["expert_reward_accuracy"] = sum(m > 0 for m in margins) / len(margins)
+    return metrics
 
 
 def run_probes(model, tokenizer, system_prompts: bool) -> list[dict]:
@@ -136,11 +154,11 @@ def run_probes(model, tokenizer, system_prompts: bool) -> list[dict]:
     return [{"probe": p, "answer": a} for p, a in zip(TRIAGE_PROBES, answers)]
 
 
-def evaluate_model(model, tokenizer, system_prompts: bool) -> dict:
+def evaluate_model(model, tokenizer, system_prompts: bool, reference=None) -> dict:
     """Toutes les évaluations, enregistrées dans le run MLflow actif (métriques et réponses)."""
     metrics, mcq_rows = evaluate_mcq(model, tokenizer, system_prompts)
     metrics.update(evaluate_perplexity(model, tokenizer, system_prompts))
-    metrics.update(evaluate_preferences(model, tokenizer, system_prompts))
+    metrics.update(evaluate_preferences(model, tokenizer, system_prompts, reference))
     probes = run_probes(model, tokenizer, system_prompts)
 
     mlflow.log_metrics({f"final/{name}": value for name, value in metrics.items()})
@@ -157,12 +175,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--name", required=True)
     parser.add_argument("--adapters", nargs="*", default=[])
+    parser.add_argument("--reference", nargs="*", default=[], help="adaptateurs du modèle de référence d'un DPO")
     parser.add_argument("--system-prompts", action="store_true")
     args = parser.parse_args()
 
     setup_mlflow("evaluation")
     tokenizer = load_tokenizer()
     model = load_model(args.adapters)
+    reference = load_model(args.reference) if args.reference else None
     with mlflow.start_run(run_name=args.name):
         mlflow.log_params({"adapters": ",".join(args.adapters) or "aucun", "system_prompts": args.system_prompts})
-        evaluate_model(model, tokenizer, args.system_prompts)
+        evaluate_model(model, tokenizer, args.system_prompts, reference)

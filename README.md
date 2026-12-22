@@ -16,6 +16,7 @@ P14/
 ├── model_utils.py     # gabarit, consignes système, chargement du modèle, suivi MLflow
 ├── evaluate.py        # évaluation d'un modèle sur les jeux d'évaluation finale
 ├── train_sft.py       # SFT avec LoRA
+├── train_dpo.py       # DPO avec LoRA, à partir d'un SFT
 ├── docs/
 │   ├── donnees_etape1.md      # détail de la préparation des données
 │   ├── dataset_card.md       # fiche du dataset publiée sur Hugging Face
@@ -75,13 +76,15 @@ Critères de sélection, entités retenues et stratégies de masquage comparées
 Évaluer un modèle ou l'entraîner, avec un suivi des runs dans MLflow :
 
 ```bash
-uv run python -m evaluate --name base [--system-prompts] [--adapters <adaptateur> ...]
+uv run python -m evaluate --name base [--system-prompts] [--adapters <adaptateur> ...] [--reference <adaptateur> ...]
 uv run python -m train_sft --name <run> [--rank 64] [--lr 1e-4] [--epochs 2] [--system-prompts] [--resume]
+uv run python -m train_dpo --name <run> --sft-adapter models/sft/<run>/final [--beta 0.1] [--lr 2e-5] [--system-prompts] [--resume]
 # suivi des runs sur http://localhost:5000
 uv run mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db
 ```
 
 1. **SFT avec LoRA** : le meilleur checkpoint est celui qui a la plus faible perte de validation.
+2. **DPO avec LoRA**, à partir d'un SFT : le choix se fait sur la précision de la récompense en validation.
 
 **Fin de réponse** : le modèle termine par `<|endoftext|>` et non par `<|im_end|>`. Dans Qwen3-1.7B-Base, ce dernier n'a jamais été entraîné et LoRA ne le modifie pas : le modèle ne saurait pas s'arrêter.
 
