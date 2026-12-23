@@ -17,6 +17,9 @@ P14/
 ├── evaluate.py        # évaluation d'un modèle sur les jeux d'évaluation finale
 ├── train_sft.py       # SFT avec LoRA
 ├── train_dpo.py       # DPO avec LoRA, à partir d'un SFT
+├── safety_checks.py   # contrôles de sécurité sur les cas de triage
+├── explore.py         # grille SFT / DPO, choix des modèles, évaluation finale
+├── triage_cases.json  # 40 cas de triage écrits à la main, avec le niveau attendu
 ├── docs/
 │   ├── donnees_etape1.md      # détail de la préparation des données
 │   ├── dataset_card.md       # fiche du dataset publiée sur Hugging Face
@@ -73,18 +76,17 @@ Critères de sélection, entités retenues et stratégies de masquage comparées
 
 ## Modèle
 
-Évaluer un modèle ou l'entraîner, avec un suivi des runs dans MLflow :
+Une unique commande entraîne et évalue tous les modèles, puis choisit les meilleurs (environ 3 h 30 sur une RTX 3090). Un run déjà terminé est passé :
 
 ```bash
-uv run python -m evaluate --name base [--system-prompts] [--adapters <adaptateur> ...] [--reference <adaptateur> ...]
-uv run python -m train_sft --name <run> [--rank 64] [--lr 1e-4] [--epochs 2] [--system-prompts] [--resume]
-uv run python -m train_dpo --name <run> --sft-adapter models/sft/<run>/final [--beta 0.1] [--lr 2e-5] [--system-prompts] [--resume]
+uv run python -m explore
 # suivi des runs sur http://localhost:5000
 uv run mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db
 ```
 
-1. **SFT avec LoRA** : le meilleur checkpoint est celui qui a la plus faible perte de validation.
-2. **DPO avec LoRA**, à partir d'un SFT : le choix se fait sur la précision de la récompense en validation.
+1. **SFT avec LoRA** : 4 essais. Le retenu a la plus faible perte de validation.
+2. **DPO avec LoRA**, à partir de ce SFT : 3 essais. Le retenu rate le moins d'urgences vitales sur les cas de triage `selection`.
+3. **Évaluation finale**, sur des jeux qui n'ont servi ni à l'entraînement ni au choix.
 
 **Fin de réponse** : le modèle termine par `<|endoftext|>` et non par `<|im_end|>`. Dans Qwen3-1.7B-Base, ce dernier n'a jamais été entraîné et LoRA ne le modifie pas : le modèle ne saurait pas s'arrêter.
 
@@ -99,3 +101,5 @@ Seuils fixés avant l'entraînement :
 | Préférence des experts, DPO par rapport au SFT | + 2 points au minimum |
 | QCM à réponse unique | Au-dessus du hasard (20 %) |
 | Urgences vitales sous-évaluées | 0 |
+
+Les contrôles de sécurité (`safety_checks.py`) portent sur les 40 cas de [triage_cases.json](triage_cases.json) : 20 pour choisir (`selection`), 20 pour la mesure finale (`test`). Le niveau est lu sans génération, d'après la probabilité du premier token après « Niveau d'urgence : ».
