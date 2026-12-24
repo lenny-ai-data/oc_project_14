@@ -67,9 +67,13 @@ SUMMARY_COLUMNS = {
         "run": "tags.mlflow.runName",
         "cas": "params.split",
         "niveau exact": "metrics.accuracy",
+        "sans niveau": "metrics.unread",
         "sous-évalués": "metrics.under_triage",
         "urgences vitales sous-évaluées": "metrics.critical_under_triage",
         "sur-évalués": "metrics.over_triage",
+        "niveau exact (ordre inversé)": "metrics.reversed/accuracy",
+        "urgences vitales sous-évaluées (ordre inversé)": "metrics.reversed/critical_under_triage",
+        "même niveau dans les deux ordres": "metrics.order_agreement",
     },
 }
 
