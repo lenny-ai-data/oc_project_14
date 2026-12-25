@@ -8,7 +8,7 @@ from pathlib import Path
 
 from datasets import Dataset, load_dataset
 
-from schema import DPO_FEATURES, SFT_FEATURES
+from dataset.schema import DPO_FEATURES, SFT_FEATURES
 
 # --- CONSTANTES ----------------------------------
 # Dossiers

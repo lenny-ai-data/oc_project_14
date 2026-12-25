@@ -10,7 +10,7 @@ from pathlib import Path
 import mlflow
 import pandas as pd
 
-from model_utils import setup_mlflow
+from finetuning.model_utils import setup_mlflow
 
 # --- CONSTANTES ----------------------------------
 # SFT : d'abord sans consignes (run naïf), puis avec consignes, même réglage et deux variantes
@@ -105,7 +105,7 @@ def run(module: str, name: str, *options: str) -> None:
         logger.info("Déjà fait : %s", name)
         return
     wait_for_gpu()
-    command = [sys.executable, "-m", module, "--name", name, *options]
+    command = [sys.executable, "-m", f"finetuning.{module}", "--name", name, *options]
     logger.info("Lancement : %s", " ".join(command))
     start = time.time()
     subprocess.run(command, check=True)
@@ -161,7 +161,7 @@ def to_markdown(table: pd.DataFrame) -> str:
 
 def write_summary(names: dict[str, list[str]]) -> None:
     """Récapitulatif des runs de la grille, depuis MLflow."""
-    sections = ["# Résultats de l'exploration\n", "Tableau généré par `explore.py` depuis MLflow.\n"]
+    sections = ["# Résultats de l'exploration\n", "Tableau généré par `finetuning/explore.py` depuis MLflow.\n"]
     for experiment, columns in SUMMARY_COLUMNS.items():
         runs = finished_runs(experiment)
         runs = runs[runs["tags.mlflow.runName"].isin(names[experiment])]

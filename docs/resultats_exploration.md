@@ -1,6 +1,6 @@
 # Résultats de l'exploration
 
-Tableau généré par `explore.py` depuis MLflow.
+Tableau généré par `finetuning/explore.py` depuis MLflow.
 
 ## sft
 

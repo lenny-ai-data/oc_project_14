@@ -5,7 +5,7 @@ Détail de la préparation du dataset : sélection, découpage, anonymisation et
 ## Schéma commun
 
 ```bash
-uv run python -m format_data
+uv run python -m dataset.format_data
 ```
 
 Les sources sont mises au même schéma, sans filtrer d'exemple. Le jeu SFT (`prompt`, `completion`) réunit MediQAl, FrenchMedMCQA et MedQuAD : 50 090 exemples. Le jeu DPO (`prompt`, `chosen`, `rejected`, `chosen_score`, `rejected_score`) vient d'UltraMedical-Preference : 112 362 paires.
@@ -17,7 +17,7 @@ Les champs sont décrits dans la [fiche du dataset](dataset_card.md#schéma). Le
 Retenir 5 000 exemples SFT et 3 000 paires DPO (tirage reproductible, graine 42) :
 
 ```bash
-uv run python -m select_data
+uv run python -m dataset.select_data
 ```
 
 Les jeux de test officiels de MediQAl, FrenchMedMCQA et UltraMedical-Preference sont réservés à l'évaluation. Aucun exemple n'est retenu si son groupe (`group_id`) y apparaît. Le script affiche le nombre d'exemples restants après chaque filtre.
@@ -31,7 +31,7 @@ Les jeux de test officiels de MediQAl, FrenchMedMCQA et UltraMedical-Preference 
 ## Découpage et évaluation
 
 ```bash
-uv run python -m split_data
+uv run python -m dataset.split_data
 ```
 
 La sélection est découpée en 85 / 5 / 10, par groupe : un cas clinique ou une question ne se trouve que dans un seul jeu. Le SFT est découpé langue par langue pour garder autant de français que d'anglais dans chaque jeu. Les jeux d'évaluation viennent des tests officiels mis de côté à la sélection.
@@ -48,7 +48,7 @@ Aucun groupe ni aucun prompt n'est commun à deux fichiers. Le test garde 10 % p
 ## Anonymisation
 
 ```bash
-uv run python -m anonymize_data
+uv run python -m dataset.anonymize_data
 ```
 
 Le script passe tous les fichiers de `data/splits/` dans [Presidio](https://microsoft.github.io/presidio/), avec un modèle spaCy par langue (`fr_core_news_md`, `en_core_web_md`). Il écrit les jeux anonymisés dans `data/anonymized/` et une note de contrôle interne, `data/anonymisation_controle.md`. Durée : environ 4 minutes.
@@ -115,7 +115,7 @@ Pour ce POC, la protection des patients passe avant les termes médicaux abîmé
 ## Publication
 
 ```bash
-uv run python -m publish_data
+uv run python -m dataset.publish_data
 ```
 
 Le script envoie les 8 fichiers de `data/anonymized/` et la fiche [dataset_card.md](dataset_card.md) dans un dépôt Hugging Face privé, en un seul commit : [lenny-ai-data/chsa-triage-medical-bilingue](https://huggingface.co/datasets/lenny-ai-data/chsa-triage-medical-bilingue). La note de contrôle interne n'est jamais envoyée. Il faut être connecté à Hugging Face avec un jeton en écriture (`hf auth login`).

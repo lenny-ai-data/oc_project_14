@@ -13,8 +13,8 @@ from peft import LoraConfig
 from transformers import AutoModelForCausalLM
 from trl import SFTConfig, SFTTrainer
 
-from evaluate import run_probes
-from model_utils import MODEL_ID, SEED, load_conversations, load_model, load_tokenizer, setup_mlflow
+from finetuning.evaluate import run_probes
+from finetuning.model_utils import MODEL_ID, SEED, load_conversations, load_model, load_tokenizer, setup_mlflow
 
 # --- CONSTANTES ----------------------------------
 # Dossier des adaptateurs et checkpoints

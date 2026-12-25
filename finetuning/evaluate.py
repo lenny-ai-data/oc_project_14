@@ -8,7 +8,7 @@ import re
 import mlflow
 import torch
 
-from model_utils import build_prompt, load_model, load_split, load_tokenizer, setup_mlflow
+from finetuning.model_utils import build_prompt, load_model, load_split, load_tokenizer, setup_mlflow
 
 # --- CONSTANTES ----------------------------------
 # Génération

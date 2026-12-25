@@ -9,11 +9,11 @@ from pathlib import Path
 
 import mlflow
 
-from evaluate import generate
-from model_utils import build_prompt, load_model, load_tokenizer, setup_mlflow
+from finetuning.evaluate import generate
+from finetuning.model_utils import build_prompt, load_model, load_tokenizer, setup_mlflow
 
 # --- CONSTANTES ----------------------------------
-CASES_PATH = Path("triage_cases.json")
+CASES_PATH = Path("finetuning/triage_cases.json")
 
 # Niveaux du plus au moins urgent
 LEVELS = ["maximale", "modérée", "différée"]

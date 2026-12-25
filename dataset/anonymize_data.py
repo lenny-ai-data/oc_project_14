@@ -12,7 +12,7 @@ from presidio_analyzer import AnalyzerEngine, RecognizerResult
 from presidio_analyzer.nlp_engine import NlpEngineProvider
 from presidio_anonymizer import AnonymizerEngine
 
-from schema import DPO_FEATURES, SFT_FEATURES
+from dataset.schema import DPO_FEATURES, SFT_FEATURES
 
 # --- CONSTANTES ----------------------------------
 # Dossiers et fichiers
@@ -146,9 +146,11 @@ def write_examples_note(replacements: list[dict]) -> None:
     lines = [
         "# Anonymisation : exemples de remplacements",
         "",
-        "Note de contrôle interne générée par `anonymize_data.py`, à accès restreint : elle contient"
-        " des données personnelles et ne doit pas être publiée. L'extrait montre le texte après remplacement,"
-        " la balise du remplacement en gras. `?` signale des entités voisines fusionnées par Presidio.",
+        (
+            "Note de contrôle interne générée par `dataset/anonymize_data.py`, à accès restreint : elle contient"
+            " des données personnelles et ne doit pas être publiée. L'extrait montre le texte après remplacement,"
+            " la balise du remplacement en gras. `?` signale des entités voisines fusionnées par Presidio."
+        ),
         "",
         "## Remplacements par fichier",
         "",

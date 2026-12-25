@@ -6,37 +6,14 @@ POC d'un agent IA d'aide au triage aux urgences pour le Centre Hospitalier Saint
 
 ```
 P14/
-├── download_data.py   # téléchargement des sources brutes
-├── schema.py          # schéma commun des jeux SFT et DPO
-├── format_data.py     # mise au schéma commun
-├── select_data.py     # sélection des exemples SFT et des paires DPO
-├── split_data.py      # découpage train / validation / test et jeux d'évaluation
-├── anonymize_data.py  # anonymisation avec Presidio
-├── publish_data.py    # publication du dataset sur Hugging Face
-├── model_utils.py     # gabarit, consignes système, chargement du modèle, suivi MLflow
-├── evaluate.py        # évaluation d'un modèle sur les jeux d'évaluation finale
-├── train_sft.py       # SFT avec LoRA
-├── train_dpo.py       # DPO avec LoRA, à partir d'un SFT
-├── safety_checks.py   # contrôles de sécurité sur les cas de triage
-├── explore.py         # grille SFT / DPO, choix des modèles, évaluation finale
-├── triage_cases.json  # 40 cas de triage écrits à la main, avec le niveau attendu
-├── docs/
-│   ├── donnees_etape1.md      # détail de la préparation des données
-│   ├── dataset_card.md       # fiche du dataset publiée sur Hugging Face
-│   ├── explorations_etape2.md # essais SFT / DPO et choix de la recette
-│   └── rgpd_tracabilite.md   # trace des transformations et note RGPD
-├── mlruns/            # suivi MLflow, non versionné
-├── models/            # adaptateurs LoRA et checkpoints, non versionné
-├── data/              # non versionné
-│   ├── raw/           # sources brutes, jamais modifiées
-│   ├── formatted/     # sft.jsonl et dpo.jsonl au schéma commun
-│   ├── selected/      # exemples SFT et paires DPO retenus
-│   ├── splits/        # jeux d'entraînement et d'évaluation
-│   ├── anonymized/    # mêmes jeux, anonymisés
-│   └── anonymisation_controle.md   # note de contrôle interne
-├── pyproject.toml
-└── uv.lock
+├── dataset/               # étape 1 : téléchargement, sélection, découpage, anonymisation, publication
+├── finetuning/            # étape 2 : SFT, DPO, évaluation, contrôles de sécurité
+│   ├── explore.py         # enchaîne toute l'étape 2
+│   └── triage_cases.json  # 40 cas de triage écrits à la main, avec le niveau attendu
+└── docs/                  # fiche du dataset, détail de chaque étape
 ```
+
+Les dossiers `data/`, `models/` et `mlruns/` (suivi MLflow) sont créés par les scripts et ne sont pas versionnés.
 
 ## Installation
 
@@ -57,7 +34,7 @@ Quatre jeux publics, téléchargés à une révision figée.
 | [MedQuAD](https://huggingface.co/datasets/keivalya/MedQuad-MedicalQnADataset) | EN | Questions-réponses issues de sites du NIH | 16 407 | CC BY 4.0 |
 | [UltraMedical-Preference](https://huggingface.co/datasets/TsinghuaC3I/UltraMedical-Preference) | EN | Paires réponse préférée / réponse rejetée | 112 362 | MIT |
 
-Chaque étape est un script, à lancer dans cet ordre avec `uv run python -m <script>` :
+Chaque étape est un script, à lancer dans cet ordre avec `uv run python -m dataset.<script>` :
 
 | Script | Rôle | Résultat |
 |---|---|---|
@@ -79,7 +56,7 @@ Critères de sélection, entités retenues et stratégies de masquage comparées
 Une unique commande entraîne et évalue tous les modèles, puis choisit les meilleurs (environ 3 h 30 sur une RTX 3090). Un run déjà terminé est passé :
 
 ```bash
-uv run python -m explore
+uv run python -m finetuning.explore
 # suivi des runs sur http://localhost:5000
 uv run mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db
 ```
@@ -102,4 +79,4 @@ Seuils fixés avant l'entraînement :
 | QCM à réponse unique | Au-dessus du hasard (20 %) |
 | Urgences vitales sous-évaluées | 0 |
 
-Les contrôles de sécurité (`safety_checks.py`) portent sur les 40 cas de [triage_cases.json](triage_cases.json) : 20 pour choisir (`selection`), 20 pour la mesure finale (`test`). Chaque cas est posé deux fois, en inversant l'ordre des niveaux, pour voir si la réponse dépend de la forme de la question. Le niveau retenu est le premier cité dans la réponse libre.
+Les contrôles de sécurité (`finetuning/safety_checks.py`) portent sur les 40 cas de [triage_cases.json](finetuning/triage_cases.json) : 20 pour choisir (`selection`), 20 pour la mesure finale (`test`). Chaque cas est posé deux fois, en inversant l'ordre des niveaux, pour voir si la réponse dépend de la forme de la question.
