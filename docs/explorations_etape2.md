@@ -266,6 +266,14 @@ L'interface s'ouvre ensuite sur http://localhost:5000. Avec VS Code Remote SSH, 
 | `evaluation` | Métriques ci-dessus, sous `final/…`, et réponses en JSON |
 | `safety` | Pour chaque ordre : exactitude, réponses sans niveau lisible, cas sous-évalués, urgences vitales sous-évaluées, cas sur-évalués<br>Ordre inversé : préfixe `reversed/`<br>`order_agreement` : part de cas classés au même niveau dans les deux ordres |
 
+### Publication
+
+`finetuning/publish_model.py` fusionne l'adaptateur du SFT retenu, puis celui du DPO, et enregistre le modèle en bf16 dans
+`models/final/`, avec le tokenizer et le gabarit ChatML (`chat_template.jinja`). Il le recharge depuis le disque, comme
+le fera vLLM, pour vérifier qu'il répond à un cas de triage, puis publie le dossier et la [fiche](model_card.md). Les
+adaptateurs sont joints dans `adapters/sft/` et `adapters/dpo/` : celui du DPO s'applique au modèle SFT fusionné, pas au
+modèle de base.
+
 ## Fichiers
 
 | Fichier | Contenu |

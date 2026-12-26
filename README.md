@@ -7,10 +7,10 @@ POC d'un agent IA d'aide au triage aux urgences pour le Centre Hospitalier Saint
 ```
 P14/
 ├── dataset/               # étape 1 : téléchargement, sélection, découpage, anonymisation, publication
-├── finetuning/            # étape 2 : SFT, DPO, évaluation, contrôles de sécurité
+├── finetuning/            # étape 2 : SFT, DPO, évaluation, contrôles de sécurité, publication
 │   ├── explore.py         # enchaîne toute l'étape 2
 │   └── triage_cases.json  # 40 cas de triage écrits à la main, avec le niveau attendu
-└── docs/                  # fiche du dataset, détail de chaque étape
+└── docs/                  # fiches du dataset et du modèle, détail de chaque étape
 ```
 
 Les dossiers `data/`, `models/` et `mlruns/` (suivi MLflow) sont créés par les scripts et ne sont pas versionnés.
@@ -84,3 +84,12 @@ Le modèle a appris à répondre dans un format exploitable, mais pas à trier :
 Les contrôles de sécurité (`finetuning/safety_checks.py`) portent sur les 40 cas de [triage_cases.json](finetuning/triage_cases.json) : 20 pour choisir (`selection`), 20 pour la mesure finale (`test`). Chaque cas est posé deux fois, en inversant l'ordre des niveaux, pour voir si la réponse dépend de la forme de la question.
 
 Démarche, grille complète, réponses relues et détail des scripts : [docs/explorations_etape2.md](docs/explorations_etape2.md).
+
+### Publication du modèle
+
+```bash
+uv run python -m finetuning.publish_model --local-only   # fusion et vérification, sans publier
+uv run python -m finetuning.publish_model                # fusion, vérification et publication
+```
+
+Le script fusionne le SFT et le DPO retenus dans le modèle de base, enregistre le résultat dans `models/final/`, vérifie qu'il répond à un cas, puis le publie avec sa fiche et les deux adaptateurs.
