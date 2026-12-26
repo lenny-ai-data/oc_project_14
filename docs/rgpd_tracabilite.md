@@ -6,7 +6,7 @@ Projet P14, POC d'agent de triage médical pour le CHSA. Ce document trace chaqu
 
 ### Chaîne de traitement
 
-Chaque étape est un script lancé avec `uv run python -m <script>`. Elle lit le dossier de l'étape précédente et n'écrit que dans le sien : les sources brutes ne sont jamais modifiées.
+Chaque étape est un script lancé avec `uv run python -m dataset.<script>`. Elle lit le dossier de l'étape précédente et n'écrit que dans le sien : les sources brutes ne sont jamais modifiées.
 
 | # | Script | Entrée | Sortie | Transformation | Effectifs |
 |---|---|---|---|---|---|
@@ -20,7 +20,7 @@ Le détail de chaque étape (critères, filtres, effectifs après chaque filtre,
 
 ### Reproductibilité
 
-- **Sources figées** : chaque source est téléchargée à une révision précise, inscrite dans `download_data.py`.
+- **Sources figées** : chaque source est téléchargée à une révision précise, inscrite dans `dataset/download_data.py`.
 
   | Source | Révision |
   |---|---|
