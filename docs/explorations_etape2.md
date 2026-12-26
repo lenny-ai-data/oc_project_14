@@ -192,8 +192,8 @@ défaut sans le supprimer.
    de paramètres et aucune donnée de triage dans les sources, ces limites sont attendues et les contrôles de
    sécurité les chiffrent.
 3. **À l'étape 3, la sécurité vient de l'agent** : sortie JSON imposée par vLLM, définition de chaque niveau dans la
-   consigne, règle déterministe « signe de gravité ou doute → niveau supérieur ». De nouveaux cas, jamais vus
-   pendant la mise au point, mesureront le gain.
+   consigne, règle déterministe « signe de gravité ou doute → niveau supérieur ». Les 20 cas `test`, dans les deux
+   ordres, mesureront le gain.
 4. **Pour la model card et la roadmap** : limites chiffrées (QCM au niveau du hasard, sous-triage, dépendance à la forme
    de la question, hallucinations relevées ci-dessus) et pistes d'amélioration (données de triage annotées, réponses
    ouvertes en français, modèle plus grand).

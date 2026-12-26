@@ -81,7 +81,7 @@ Seuils fixés avant l'exploration finale :
 
 Le modèle a appris à répondre dans un format exploitable, mais pas à trier : c'est ce qui justifie des règles de sécurité à l'étape 3.
 
-Les contrôles de sécurité (`finetuning/safety_checks.py`) portent sur les 40 cas de [triage_cases.json](finetuning/triage_cases.json) : 20 pour choisir (`selection`), 20 pour la mesure finale (`test`). Chaque cas est posé deux fois, en inversant l'ordre des niveaux, pour voir si la réponse dépend de la forme de la question. L'agent de l'étape 3 sera mesuré sur de nouveaux cas.
+Les contrôles de sécurité (`finetuning/safety_checks.py`) portent sur les 40 cas de [triage_cases.json](finetuning/triage_cases.json) : 20 pour choisir (`selection`), 20 pour la mesure finale (`test`). Chaque cas est posé deux fois, en inversant l'ordre des niveaux, pour voir si la réponse dépend de la forme de la question. Les 20 cas `test` serviront aussi à mesurer l'agent de l'étape 3.
 
 Démarche, grille complète, réponses relues et détail des scripts : [docs/explorations_etape2.md](docs/explorations_etape2.md).
 
