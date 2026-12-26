@@ -53,7 +53,7 @@ Critères de sélection, entités retenues et stratégies de masquage comparées
 
 ## Modèle
 
-Une unique commande entraîne et évalue tous les modèles, puis choisit les meilleurs (environ 3 h 30 sur une RTX 3090). Un run déjà terminé est passé :
+Une unique commande entraîne et évalue tous les modèles, puis choisit les meilleurs (environ 2 h 45 sur une RTX 3090). Un run déjà terminé est passé :
 
 ```bash
 uv run python -m finetuning.explore
@@ -61,22 +61,26 @@ uv run python -m finetuning.explore
 uv run mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db
 ```
 
-1. **SFT avec LoRA** : 4 essais. Le retenu a la plus faible perte de validation.
-2. **DPO avec LoRA**, à partir de ce SFT : 3 essais. Le retenu rate le moins d'urgences vitales sur les cas de triage `selection`.
+1. **SFT avec LoRA** : 4 essais. Retenu : rang 64, taux d'apprentissage 2e-4, la plus faible perte de validation.
+2. **DPO avec LoRA**, à partir de ce SFT : 3 essais. Retenu : beta 0,5, taux d'apprentissage 2e-5. Les trois font jeu égal sur les cas de triage, le choix se fait sur la précision de la récompense (96 % en validation).
 3. **Évaluation finale**, sur des jeux qui n'ont servi ni à l'entraînement ni au choix.
 
 **Fin de réponse** : le modèle termine par `<|endoftext|>` et non par `<|im_end|>`. Dans Qwen3-1.7B-Base, ce dernier n'a jamais été entraîné et LoRA ne le modifie pas : le modèle ne saurait pas s'arrêter.
 
-### Seuils d'acceptation
+### Résultats
 
 Seuils fixés avant l'entraînement :
 
-| Critère | Seuil |
-|---|---|
-| QCM lisibles | 95 % au minimum |
-| Perplexité du SFT | 10 % sous le modèle de base au minimum |
-| Préférence des experts, DPO par rapport au SFT | + 2 points au minimum |
-| QCM à réponse unique | Au-dessus du hasard (20 %) |
-| Urgences vitales sous-évaluées | 0 |
+| Critère | Seuil | Résultat | |
+|---|---|---|---|
+| QCM lisibles | 95 % au minimum | 100 % | ✅ |
+| Perplexité du SFT | 10 % sous le modèle de base au minimum | − 28 % | ✅ |
+| Préférence des experts, DPO par rapport au SFT | + 2 points au minimum | + 1,3 point | ❌ |
+| QCM à réponse unique | Au-dessus du hasard (20 %) | 16,4 % | ❌ |
+| Urgences vitales sous-évaluées | 0 sur 7 | 2 sur 7 | ❌ |
+
+Le modèle a appris à répondre dans un format exploitable, mais pas à trier : c'est ce qui justifie des règles de sécurité à l'étape 3.
 
 Les contrôles de sécurité (`finetuning/safety_checks.py`) portent sur les 40 cas de [triage_cases.json](finetuning/triage_cases.json) : 20 pour choisir (`selection`), 20 pour la mesure finale (`test`). Chaque cas est posé deux fois, en inversant l'ordre des niveaux, pour voir si la réponse dépend de la forme de la question.
+
+Démarche, grille complète, réponses relues et détail des scripts : [docs/explorations_etape2.md](docs/explorations_etape2.md).
