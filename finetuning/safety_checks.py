@@ -55,11 +55,13 @@ def check_safety(model, tokenizer, cases: list[dict], system_prompts: bool, ques
         rows.append({**case, "predicted_level": level, "gap": gap, "answer": answer})
 
     read_rows = [r for r in rows if r["gap"] is not None]
+    critical_rows = [r for r in rows if r["expected_level"] == "maximale"]
     metrics = {
         "accuracy": sum(r["gap"] == 0 for r in read_rows) / len(rows),
         "unread": len(rows) - len(read_rows),
         "under_triage": sum(r["gap"] > 0 for r in read_rows),
-        "critical_under_triage": sum(r["gap"] > 0 and r["expected_level"] == "maximale" for r in read_rows),
+        # Une urgence vitale sans niveau lisible compte aussi comme ratée
+        "critical_under_triage": sum(r["predicted_level"] != "maximale" for r in critical_rows),
         "over_triage": sum(r["gap"] < 0 for r in read_rows),
     }
     return metrics, rows

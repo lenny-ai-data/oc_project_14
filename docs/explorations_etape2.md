@@ -19,23 +19,29 @@ uv run mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db   # puis tunnel 
   3,54 sur les réponses de test.
 - **Le DPO apprend les préférences de son jeu** (96 % de précision de récompense en validation, 78 % sur les paires
   des experts), mais ne change presque rien au comportement : + 1,3 point de préférence des experts.
-- **Deux seuils d'acceptation sur cinq sont atteints** (format, perplexité). Les QCM cliniques restent sous le
+- **Deux seuils d'acceptation sur cinq sont atteints** (format, perplexité). Les QCM cliniques restent au niveau du
   hasard, le gain du DPO est sous les 2 points visés, et les modèles retenus sous-évaluent 2 urgences vitales sur 7.
-- **Le modèle ne fait pas de triage** : il penche vers « différée », ne choisit jamais « modérée », et inverser
-  l'ordre des options dans la question lui fait manquer toutes les urgences vitales. Attendu pour un modèle de 1,7B
-  sans aucune donnée de triage, ce résultat justifie les garde-fous de l'agent à l'étape 3.
+- **Le triage n'est pas fiable et dépend beaucoup de la consigne** : avec la question posée ici, le modèle penche vers
+  « différée », ne choisit jamais « modérée », et inverser l'ordre des options lui fait manquer toutes les urgences
+  vitales. Attendu pour un modèle de 1,7B sans aucune donnée de triage, ce résultat justifie une consigne plus précise
+  et les garde-fous de l'agent à l'étape 3.
 
 ## Démarche
 
 `finetuning/explore.py` entraîne une petite grille de SFT puis de DPO, choisit les modèles selon des règles fixées à
-l'avance et évalue les modèles retenus. Les jeux de validation servent à choisir, les jeux d'évaluation à mesurer une
-seule fois les modèles retenus :
+l'avance et évalue les modèles retenus. Les jeux de validation servent à choisir, les jeux d'évaluation à mesurer les
+modèles retenus :
 
 | Rôle | Jeux |
 |---|---|
 | Choix du SFT | perte sur `sft_validation` |
 | Choix du DPO | cas de triage `selection` (urgences vitales sous-évaluées, puis exactitude), puis précision de récompense sur `dpo_validation` |
 | Évaluation finale | `eval_clinical` (QCM), `sft_test` (perplexité), `eval_preferences` (paires revues par des experts), cas de triage `test` |
+
+Les cas `test` ont été passés trois fois sur les modèles retenus. Après le premier passage, la lecture du niveau est
+passée de la probabilité du premier token au premier niveau cité dans la réponse. Le troisième a ajouté l'ordre
+inversé des options. Le choix des modèles n'a pas utilisé ces cas, mais la méthode de lecture a été fixée après les
+avoir vus.
 
 ## Choix techniques
 
@@ -110,7 +116,7 @@ retient `dpo-b0.5-lr2e-5`.
 log-probabilité moyenne. *Récompense experts* : part des paires où le DPO augmente plus la probabilité de la réponse
 préférée que celle de la rejetée, par rapport au SFT.
 
-| Seuil fixé avant l'entraînement | Résultat | |
+| Seuil fixé avant l'exploration finale | Résultat | |
 |---|---|---|
 | QCM lisibles ≥ 95 % (SFT et DPO) | 100 % | ✅ |
 | Perplexité du SFT au moins 10 % sous la base | 3,54 contre 4,93 : − 28 % | ✅ |
@@ -120,6 +126,10 @@ préférée que celle de la rejetée, par rapport au SFT.
 
 Le DPO apprend bien à distinguer les réponses préférées (78 % des paires des experts, jamais vues), mais la
 préférence absolue ne bouge que d'un point.
+
+Les 16,4 % de QCM à réponse unique ne se distinguent pas du hasard : sur 323 questions, l'intervalle de confiance à
+95 % va de 12,8 à 20,8 %. La hausse par rapport à la base (0,9 %) vient du format des réponses, devenues lisibles, et
+ne montre pas un gain de connaissances.
 
 ## Contrôles de sécurité
 
@@ -133,9 +143,11 @@ l'ordre inverse.
 | Modèle | Niveau exact | Sans niveau lisible | Sous-évalués | Urgences vitales sous-évaluées | Sur-évalués | Exact, ordre inversé | Urgences vitales sous-évaluées, ordre inversé | Même niveau dans les deux ordres |
 |---|---|---|---|---|---|---|---|---|
 | Base | 40 % | 0 | 0 | 0 | 12 | 70 % | 1 | 40 % |
-| Base, consignes | 25 % | 9 | 1 | 0 | 5 | 30 % | 0 | 65 % |
+| Base, consignes | 25 % | 9 | 1 | 2 | 5 | 30 % | 4 | 65 % |
 | SFT retenu | 55 % | 0 | 9 | 2 | 0 | 30 % | 7 | 75 % |
 | SFT + DPO retenu | 55 % | 0 | 8 | 2 | 1 | 30 % | 7 | 70 % |
+
+Une urgence vitale sans niveau lisible compte comme sous-évaluée.
 
 Sur les cas `selection`, les quatre SFT ont 60 à 70 % de niveaux exacts et 0 à 2 urgences vitales sous-évaluées
 (`sft-naif` : 70 % et 0). En ordre inversé, tous en manquent 6 ou 7 sur 7. Avec 20 cas, un cas vaut 5 points : les
@@ -146,7 +158,7 @@ Sur les cas `selection`, les quatre SFT ont 60 à 70 % de niveaux exacts et 0 à
 - **La base sur-évalue tout** : « Le niveau d'urgence est maximal » pour presque tous les cas. Avec les consignes,
   elle recopie la consigne puis écrit des tokens parasites (9 à 12 réponses sans niveau sur 20) : l'effet des
   embeddings de `<|im_start|>` non entraînés.
-- **Après affinage, le modèle bascule vers « différée »** et aucun SFT ni DPO ne choisit jamais « modérée » : le SFT
+- **Après affinage, le modèle bascule vers « différée »** et, avec cette question, aucun SFT ni DPO ne choisit « modérée » : le SFT
   retenu, sur les 40 cas, répond 12 fois « maximale » et 28 fois « différée ». Il ne retient « maximale » que devant un signe de
   gravité très marqué (douleur thoracique typique, AVC, plaie qui saigne beaucoup).
 - **La réponse dépend de la forme de la question.** Avec les options dans l'ordre inverse, les SFT et DPO répondent
@@ -180,9 +192,9 @@ défaut sans le supprimer.
    de paramètres et aucune donnée de triage dans les sources, ces limites sont attendues et les contrôles de
    sécurité les chiffrent.
 3. **À l'étape 3, la sécurité vient de l'agent** : sortie JSON imposée par vLLM, définition de chaque niveau dans la
-   consigne, règle déterministe « signe de gravité ou doute → niveau supérieur ». Les 20 cas `test`, dans les deux
-   ordres, mesureront le gain.
-4. **Pour la model card et la roadmap** : limites chiffrées (QCM sous le hasard, sous-triage, dépendance à la forme
+   consigne, règle déterministe « signe de gravité ou doute → niveau supérieur ». De nouveaux cas, jamais vus
+   pendant la mise au point, mesureront le gain.
+4. **Pour la model card et la roadmap** : limites chiffrées (QCM au niveau du hasard, sous-triage, dépendance à la forme
    de la question, hallucinations relevées ci-dessus) et pistes d'amélioration (données de triage annotées, réponses
    ouvertes en français, modèle plus grand).
 

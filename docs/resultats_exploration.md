@@ -32,9 +32,9 @@ Tableau généré par `finetuning/explore.py` depuis MLflow.
 
 | run | cas | niveau exact | sans niveau | sous-évalués | urgences vitales sous-évaluées | sur-évalués | niveau exact (ordre inversé) | urgences vitales sous-évaluées (ordre inversé) | même niveau dans les deux ordres |
 |---|---|---|---|---|---|---|---|---|---|
-| base-consignes-selection | selection | 0.05 | 12 | 0 | 0 | 7 | 0.2 | 0 | 0.7 |
-| base-consignes-test | test | 0.25 | 9 | 1 | 0 | 5 | 0.3 | 0 | 0.65 |
-| base-selection | selection | 0.35 | 0 | 0 | 0 | 13 | 0.45 | 2 | 0.45 |
+| base-consignes-selection | selection | 0.05 | 12 | 0 | 6 | 7 | 0.2 | 6 | 0.7 |
+| base-consignes-test | test | 0.25 | 9 | 1 | 2 | 5 | 0.3 | 4 | 0.65 |
+| base-selection | selection | 0.35 | 0 | 0 | 0 | 13 | 0.45 | 3 | 0.45 |
 | base-test | test | 0.4 | 0 | 0 | 0 | 12 | 0.7 | 1 | 0.4 |
 | dpo-b0.1-lr2e-5-selection | selection | 0.6 | 0 | 6 | 2 | 2 | 0.35 | 7 | 0.65 |
 | dpo-b0.1-lr5e-6-selection | selection | 0.6 | 0 | 6 | 2 | 2 | 0.35 | 7 | 0.65 |

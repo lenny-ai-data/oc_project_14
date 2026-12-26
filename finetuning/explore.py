@@ -210,7 +210,7 @@ if __name__ == "__main__":
     dpo = best_dpo([c["name"] for c in DPO_RUNS])
     dpo_adapters = [sft_adapter, dpo["params.adapter_path"]]
 
-    # Évaluation finale, une seule fois, des modèles retenus : jeux d'évaluation et cas de triage « test »
+    # Évaluation finale des modèles retenus : jeux d'évaluation et cas de triage « test »
     sft_final = f"sft-retenu-{sft['tags.mlflow.runName']}"
     dpo_final = f"dpo-retenu-{dpo['tags.mlflow.runName']}"
     run("evaluate", sft_final, "--adapters", sft_adapter, "--system-prompts")
