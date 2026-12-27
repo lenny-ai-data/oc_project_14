@@ -263,6 +263,14 @@ uv run python -m finetuning.safety_checks --name <modèle> [--adapters <adaptate
 - **Lecture des résultats** : un modèle qui classe tout en urgence maximale ne sous-évalue rien. Le seuil « aucune
   urgence vitale sous-évaluée » se lit donc avec l'exactitude et les sur-évaluations.
 
+`finetuning/safety_ollama.py` pose les mêmes cas, avec la même question et la même notation, à un modèle plus grand
+servi par Ollama, sans fine-tuning et sans mode réflexion (environ 10 minutes). Il ne sert à aucun choix de l'étape 2 :
+
+```bash
+ollama pull qwen3.8:27b
+uv run python -m finetuning.safety_ollama [--model qwen3.8:27b]
+```
+
 ### Suivi MLflow
 
 ```bash
