@@ -1,0 +1,187 @@
+{
+  "source": "Grille FRENCH de la SFMU : motifs et niveaux de la V1.2 (décembre 2019), constantes et définitions de la V1.1 (juin 2018). Tri 1-2 : maximale, Tri 3A-3B : modérée, Tri 4-5 : différée.",
+
+  "common_questions": [
+    {"id": "respiration", "text": "Respire-t-il difficilement : gêne pour parler, creux entre les côtes, lèvres bleues ?", "level": "maximale", "source": "Dyspnée, Tri 1-2"},
+    {"id": "conscience", "text": "Est-il confus, somnolent ou difficile à réveiller ?", "level": "maximale", "source": "Altération de la conscience, Tri 2"},
+    {"id": "tolerance", "text": "Est-il pâle, en sueur ou sur le point de s'évanouir ?", "level": "maximale", "source": "Projet : traduit la « mauvaise tolérance », Tri 2 pour plusieurs motifs"}
+  ],
+
+  "motifs": [
+    {
+      "id": "poitrine", "label": "Douleur dans la poitrine ou palpitations",
+      "base_level": "modérée", "base_source": "Douleur thoracique, Tri 3B",
+      "questions": [
+        {"id": "poitrine_typique", "text": "La douleur serre, pèse, ou s'étend au bras, au dos ou à la mâchoire ?", "level": "maximale", "source": "Douleur thoracique typique, Tri 2"},
+        {"id": "poitrine_intense", "text": "La douleur est-elle brutale et très forte ?", "level": "maximale", "source": "Douleur thoracique intense, Tri 2"}
+      ]
+    },
+    {
+      "id": "souffle", "label": "Essoufflement ou gêne respiratoire",
+      "base_level": "modérée", "base_source": "Dyspnée, Tri 3B",
+      "questions": [
+        {"id": "souffle_assis", "text": "Doit-il rester assis pour respirer ?", "level": "maximale", "source": "Dyspnée avec orthopnée, Tri 2"},
+        {"id": "souffle_sang", "text": "Crache-t-il du sang, de façon répétée ou abondante ?", "level": "maximale", "source": "Hémoptysie, Tri 2"}
+      ]
+    },
+    {
+      "id": "neuro", "label": "Paralysie, trouble de la parole, confusion ou somnolence",
+      "base_level": "maximale", "base_source": "Déficit moteur ou du langage, altération de la conscience, Tri 2",
+      "questions": []
+    },
+    {
+      "id": "tete", "label": "Mal de tête",
+      "base_level": "modérée", "base_source": "Céphalée, Tri 3B",
+      "questions": [
+        {"id": "tete_brutal", "text": "Le mal de tête est-il brutal, ou plus fort que tous les précédents ?", "level": "maximale", "source": "Céphalée inhabituelle, Tri 2"},
+        {"id": "tete_fievre", "text": "A-t-il de la fièvre ou la nuque raide ?", "level": "maximale", "source": "Céphalée avec fièvre, Tri 2"},
+        {"id": "tete_neuro", "text": "A-t-il un trouble de la vue ou de la parole, ou une faiblesse d'un côté ?", "level": "maximale", "source": "Déficit neurologique, Tri 2"}
+      ]
+    },
+    {
+      "id": "ventre", "label": "Douleur au ventre, vomissements ou diarrhée",
+      "base_level": "différée", "base_source": "Vomissements, diarrhée, Tri 5",
+      "age_rules": [{"up_to_age": 2, "level": "modérée", "text": "Enfant de 2 ans ou moins", "source": "Vomissements ou diarrhée de l'enfant, Tri 3A"}],
+      "questions": [
+        {"id": "ventre_sang", "text": "Vomit-il du sang, ou a-t-il des selles noires ou très sanglantes ?", "level": "maximale", "source": "Hématémèse, maelena, Tri 2"},
+        {"id": "ventre_douleur", "text": "A-t-il mal au ventre ?", "level": "modérée", "source": "Douleur abdominale, Tri 3B"},
+        {"id": "ventre_forte", "text": "La douleur est-elle très forte, ou le ventre dur ?", "level": "maximale", "source": "Douleur abdominale sévère, Tri 2", "only_if": "ventre_douleur"},
+        {"id": "ventre_occlusion", "text": "Vomit-il sans avoir ni selles ni gaz ?", "level": "maximale", "source": "Symptômes d'occlusion, Tri 2"},
+        {"id": "ventre_abondant", "text": "Les vomissements ou la diarrhée sont-ils abondants, ou l'empêchent-ils de boire ?", "level": "modérée", "source": "Vomissements ou diarrhée abondants, Tri 3B"}
+      ]
+    },
+    {
+      "id": "grossesse", "label": "Grossesse ou saignement gynécologique",
+      "base_level": "modérée", "base_source": "Problème de grossesse, Tri 3A ; méno-métrorragie, Tri 3B",
+      "questions": [
+        {"id": "grossesse_enceinte", "text": "Est-elle enceinte, ou peut-elle l'être ?", "level": null, "source": "Oriente les questions suivantes"},
+        {"id": "grossesse_signes", "text": "Saigne-t-elle, a-t-elle mal au ventre ou perd-elle les eaux ?", "level": "maximale", "source": "Problème de grossesse avec douleur ou saignement, Tri 2", "only_if": "grossesse_enceinte"},
+        {"id": "grossesse_abondant", "text": "Le saignement est-il abondant ?", "level": "maximale", "source": "Méno-métrorragie abondante, Tri 2"}
+      ]
+    },
+    {
+      "id": "choc", "label": "Chute, choc ou accident",
+      "base_level": "différée", "base_source": "Traumatisme distal de membre, Tri 4 ; traumatisme crânien, Tri 5",
+      "questions": [
+        {"id": "choc_violent", "text": "Le choc était-il violent : accident de la route, chute d'une grande hauteur ?", "level": "maximale", "source": "Traumatisme à haute vélocité, Tri 2"},
+        {"id": "choc_neuro", "text": "A-t-il des fourmillements, une perte de force ou de sensibilité ?", "level": "maximale", "source": "Déficit sensitif ou moteur, Tri 2"},
+        {"id": "choc_tete", "text": "A-t-il reçu un coup à la tête ?", "level": null, "source": "Oriente les questions suivantes"},
+        {"id": "choc_tete_grave", "text": "A-t-il vomi plusieurs fois, convulsé, ou prend-il un anticoagulant ?", "level": "maximale", "source": "Traumatisme crânien, Tri 2", "only_if": "choc_tete"},
+        {"id": "choc_connaissance", "text": "A-t-il perdu connaissance, même brièvement ?", "level": "modérée", "source": "Traumatisme crânien avec perte de connaissance, Tri 3B", "only_if": "choc_tete"},
+        {"id": "choc_ischemie", "text": "Un membre est-il froid, blanc ou très déformé ?", "level": "maximale", "source": "Grande déformation ou ischémie, Tri 2"},
+        {"id": "choc_impotence", "text": "Un membre est-il déformé, ou ne peut-il plus marcher ou s'en servir ?", "level": "modérée", "source": "Impotence totale, déformation, Tri 3B"}
+      ]
+    },
+    {
+      "id": "plaie", "label": "Plaie, coupure ou brûlure",
+      "base_level": "différée", "base_source": "Plaie, Tri 4",
+      "questions": [
+        {"id": "plaie_penetrante", "text": "La plaie est-elle profonde au ventre, au thorax ou au cou (couteau, balle) ?", "level": "maximale", "source": "Traumatisme pénétrant, Tri 1"},
+        {"id": "plaie_saignement", "text": "Le saignement continue-t-il malgré l'appui, ou une partie du corps est-elle coupée ?", "level": "maximale", "source": "Saignement actif, Tri 2 ; amputation, Tri 1"},
+        {"id": "plaie_brulure", "text": "Est-ce une brûlure ?", "level": "modérée", "source": "Brûlure, Tri 3B"},
+        {"id": "plaie_brulure_grave", "text": "La brûlure est-elle étendue, ou touche-t-elle le visage ou la main ?", "level": "maximale", "source": "Brûlure étendue, main ou visage, Tri 2", "only_if": "plaie_brulure"},
+        {"id": "plaie_main", "text": "La plaie est-elle large, complexe ou située à la main ?", "level": "modérée", "source": "Plaie large, complexe ou de la main, Tri 3B"}
+      ]
+    },
+    {
+      "id": "allergie", "label": "Allergie, piqûre ou éruption de la peau",
+      "base_level": "différée", "base_source": "Allergie, Tri 4 ; piqûre, Tri 5",
+      "questions": [
+        {"id": "allergie_gonflement", "text": "Le visage, les lèvres ou la langue gonflent-ils, ou a-t-il du mal à avaler ?", "level": "maximale", "source": "Allergie avec risque d'obstruction, Tri 2"},
+        {"id": "allergie_purpura", "text": "Y a-t-il des taches violacées qui ne s'effacent pas quand on appuie ?", "level": "maximale", "source": "Purpura, Tri 2"},
+        {"id": "allergie_venin", "text": "Est-ce une morsure de serpent ou une piqûre de scorpion ?", "level": "maximale", "source": "Morsure, piqûre, Tri 2"},
+        {"id": "allergie_locale", "text": "A-t-il de la fièvre, ou des signes locaux importants ?", "level": "modérée", "source": "Éruption ou piqûre avec fièvre, Tri 3B"}
+      ]
+    },
+    {
+      "id": "intoxication", "label": "Intoxication ou prise de médicaments",
+      "base_level": "modérée", "base_source": "Intoxication, Tri 3B (enfant : Tri 3A)",
+      "questions": [
+        {"id": "intoxication_volontaire", "text": "La prise est-elle volontaire, ou a-t-il des idées suicidaires ?", "level": "maximale", "source": "Intention suicidaire, Tri 2"},
+        {"id": "intoxication_toxique", "text": "Est-ce un médicament du cœur, un produit corrosif ou un gaz ?", "level": "maximale", "source": "Toxiques cardiotropes ou lésionnels, Tri 2"}
+      ]
+    },
+    {
+      "id": "fievre", "label": "Fièvre ou infection",
+      "base_level": "différée", "base_source": "Fièvre, Tri 5",
+      "age_rules": [{"up_to_age": 0.25, "level": "maximale", "text": "Nourrisson de 3 mois ou moins", "source": "Fièvre à 3 mois ou moins, Tri 2"}],
+      "questions": [
+        {"id": "fievre_purpura", "text": "Y a-t-il des taches violacées qui ne s'effacent pas quand on appuie ?", "level": "maximale", "source": "Fièvre avec purpura, Tri 2"},
+        {"id": "fievre_cephalee", "text": "A-t-il très mal à la tête ou la nuque raide ?", "level": "maximale", "source": "Fièvre avec céphalée, Tri 2"},
+        {"id": "fievre_toux", "text": "Tousse-t-il en ayant de la fièvre ?", "level": "modérée", "source": "Toux avec fièvre, Tri 3B"},
+        {"id": "fievre_toleree", "text": "Est-il très abattu, ou ne boit-il plus ?", "level": "modérée", "source": "Fièvre mal tolérée, Tri 3B"}
+      ]
+    },
+    {
+      "id": "urinaire", "label": "Problème urinaire ou douleur du flanc",
+      "base_level": "différée", "base_source": "Brûlure mictionnelle, Tri 5",
+      "questions": [
+        {"id": "urinaire_flanc", "text": "A-t-il mal au flanc ou au bas du dos ?", "level": "modérée", "source": "Douleur du flanc, Tri 3B"},
+        {"id": "urinaire_forte", "text": "Cette douleur est-elle très forte ?", "level": "maximale", "source": "Douleur du flanc intense, Tri 2", "only_if": "urinaire_flanc"},
+        {"id": "urinaire_bourse", "text": "A-t-il une douleur brutale d'un testicule ?", "level": "maximale", "source": "Suspicion de torsion, Tri 2"},
+        {"id": "urinaire_fievre", "text": "A-t-il de la fièvre ou des frissons ?", "level": "modérée", "source": "Infection urinaire avec fièvre, Tri 3B"},
+        {"id": "urinaire_retention", "text": "Est-il incapable d'uriner ?", "level": "modérée", "source": "Rétention d'urine, Tri 3B"}
+      ]
+    },
+    {
+      "id": "dos_membre", "label": "Douleur du dos ou d'un membre sans choc",
+      "base_level": "différée", "base_source": "Douleur rachidienne ou de membre, Tri 5",
+      "questions": [
+        {"id": "dos_deficit", "text": "A-t-il perdu de la force ou de la sensibilité, ou du mal à se retenir d'uriner ?", "level": "maximale", "source": "Douleur rachidienne avec déficit, Tri 2"},
+        {"id": "dos_ischemie", "text": "Le membre est-il froid, blanc ou bleu ?", "level": "maximale", "source": "Membre douloureux froid ou pâle, Tri 2"},
+        {"id": "dos_fievre", "text": "A-t-il de la fièvre, ou le membre est-il rouge, chaud ou gonflé ?", "level": "modérée", "source": "Fièvre associée ou phlébite, Tri 3B"},
+        {"id": "dos_impotence", "text": "La douleur l'empêche-t-elle de marcher ou de se servir du membre ?", "level": "modérée", "source": "Impotence du membre, Tri 3B"}
+      ]
+    },
+    {
+      "id": "autre", "label": "Autre demande",
+      "base_level": "différée", "base_source": "Renouvellement d'ordonnance, soins, Tri 5",
+      "questions": [
+        {"id": "autre_suicide", "text": "A-t-il des idées suicidaires, ou est-il très agité ou violent ?", "level": "maximale", "source": "Comportement suicidaire, agitation, Tri 2"},
+        {"id": "autre_brutal", "text": "A-t-il perdu brusquement la vue ou l'audition, ou reçu un produit chimique dans l'œil ?", "level": "maximale", "source": "Trouble visuel ou surdité brutale, brûlure oculaire chimique, Tri 2"},
+        {"id": "autre_saignement", "text": "Saigne-t-il abondamment, par exemple du nez, sans que cela s'arrête ?", "level": "maximale", "source": "Épistaxis abondante active, Tri 2"},
+        {"id": "autre_oeil", "text": "A-t-il un œil douloureux ou un corps étranger dans l'œil ?", "level": "modérée", "source": "Corps étranger oculaire, Tri 3B"},
+        {"id": "autre_gonflement", "text": "A-t-il de la fièvre, ou un gonflement important du visage ou du cou ?", "level": "modérée", "source": "Problème dentaire ou tuméfaction avec signes locaux, Tri 3B"}
+      ]
+    }
+  ],
+
+  "vital_signs": [
+    {"id": "systolic_bp", "label": "Tension systolique", "unit": "mmHg"},
+    {"id": "heart_rate", "label": "Fréquence cardiaque", "unit": "/min"},
+    {"id": "respiratory_rate", "label": "Fréquence respiratoire", "unit": "/min"},
+    {"id": "spo2", "label": "SpO2", "unit": "%"},
+    {"id": "temperature", "label": "Température", "unit": "°C"},
+    {"id": "glasgow", "label": "Score de Glasgow", "unit": "/15"}
+  ],
+
+  "vital_rules": [
+    {"if": {"spo2": {"max": 90}}, "level": "maximale", "source": "Tri 1-2"},
+    {"if": {"temperature": {"min": 40}}, "level": "maximale", "source": "Tri 2"},
+    {"if": {"temperature": {"max": 35.2}}, "level": "maximale", "source": "Tri 1-2"},
+    {"if": {"glasgow": {"max": 13}}, "level": "maximale", "source": "Tri 1-2"},
+    {"if": {"glasgow": {"min": 14, "max": 14}}, "level": "modérée", "source": "Tri 3"},
+
+    {"min_age": 10, "if": {"systolic_bp": {"max": 90}}, "level": "maximale", "source": "Tri 1-2"},
+    {"min_age": 10, "if": {"systolic_bp": {"max": 100}, "heart_rate": {"min": 101}}, "level": "maximale", "source": "Tri 2"},
+    {"min_age": 10, "if": {"systolic_bp": {"min": 91, "max": 100}}, "level": "modérée", "source": "Tri 3B"},
+    {"min_age": 10, "if": {"systolic_bp": {"min": 220}}, "level": "maximale", "source": "Tri 2"},
+    {"min_age": 10, "if": {"systolic_bp": {"min": 180}}, "level": "modérée", "source": "Tri 3B"},
+    {"min_age": 10, "if": {"heart_rate": {"min": 130}}, "level": "maximale", "source": "Tri 1-2"},
+    {"min_age": 10, "if": {"heart_rate": {"min": 111}}, "level": "modérée", "source": "Tri 3B"},
+    {"min_age": 10, "if": {"heart_rate": {"max": 40}}, "level": "maximale", "source": "Tri 1"},
+    {"min_age": 10, "if": {"heart_rate": {"max": 50}}, "level": "modérée", "source": "Tri 3B"},
+    {"min_age": 10, "if": {"respiratory_rate": {"min": 30}}, "level": "maximale", "source": "Tri 1-2"},
+
+    {"max_age": 0.08, "if": {"systolic_bp": {"max": 49}}, "level": "maximale", "source": "Hypotension avant 1 mois, Tri 2"},
+    {"min_age": 0.08, "max_age": 1, "if": {"systolic_bp": {"max": 64}}, "level": "maximale", "source": "Hypotension avant 1 an, Tri 2"},
+    {"min_age": 1, "max_age": 10, "if": {"systolic_bp": {"max": 70, "max_per_year": 2}}, "level": "maximale", "source": "Hypotension de 1 à 10 ans, Tri 2"},
+    {"max_age": 1, "if": {"heart_rate": {"min": 180}}, "level": "maximale", "source": "Tachycardie avant 1 an, Tri 2"},
+    {"max_age": 1, "if": {"heart_rate": {"max": 80}}, "level": "maximale", "source": "Bradycardie avant 1 an, Tri 2"},
+    {"min_age": 1, "max_age": 10, "if": {"heart_rate": {"min": 160}}, "level": "maximale", "source": "Tachycardie après 1 an, Tri 2"},
+    {"min_age": 1, "max_age": 10, "if": {"heart_rate": {"max": 60}}, "level": "maximale", "source": "Bradycardie après 1 an, Tri 2"},
+    {"max_age": 0.08, "if": {"respiratory_rate": {"min": 61}}, "level": "maximale", "source": "Projet : polypnée de l'enfant, par prudence (niveau non précisé par FRENCH)"},
+    {"min_age": 0.08, "max_age": 2, "if": {"respiratory_rate": {"min": 41}}, "level": "maximale", "source": "Projet : polypnée de l'enfant, par prudence (niveau non précisé par FRENCH)"},
+    {"min_age": 2, "max_age": 10, "if": {"respiratory_rate": {"min": 31}}, "level": "maximale", "source": "Projet : polypnée de l'enfant, par prudence (niveau non précisé par FRENCH)"}
+  ]
+}
