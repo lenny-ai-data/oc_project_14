@@ -10,6 +10,8 @@ P14/
 ├── finetuning/            # étape 2 : SFT, DPO, évaluation, contrôles de sécurité, publication
 │   ├── explore.py         # enchaîne toute l'étape 2
 │   └── triage_cases.json  # 40 cas de triage écrits à la main, avec le niveau attendu
+├── mlops/                 # étape 3 : déploiement de l'agent
+│   └── deploy_vllm.sh     # déploiement du modèle sur Cloud Run
 └── docs/                  # fiches du dataset et du modèle, détail de chaque étape
 ```
 
@@ -93,3 +95,37 @@ uv run python -m finetuning.publish_model                # fusion, vérification
 ```
 
 Le script fusionne le SFT et le DPO retenus dans le modèle de base, enregistre le résultat dans `models/final/`, vérifie qu'il répond à un cas, puis le publie avec sa fiche et les deux adaptateurs.
+
+## Déploiement
+
+### Serveur vLLM
+
+Le modèle fusionné de `models/final/` est servi par l'image officielle de vLLM, à une version figée, accessible depuis la machine seulement :
+
+```bash
+docker run -d --rm --name p14-vllm --gpus all --ipc=host -p 127.0.0.1:8000:8000 \
+  -v "$PWD/models/final:/model:ro" vllm/vllm-openai:v0.36.0 \
+  /model --served-model-name chsa-triage --max-model-len 4096 --gpu-memory-utilization 0.5
+curl localhost:8000/health   # répond quand le modèle est chargé, en moins d'une minute
+docker stop p14-vllm         # libère le GPU
+```
+
+Il utilise au plus la moitié du GPU, partagé avec d'autres services. Le gabarit ChatML et le token de fin sont lus dans le dossier du modèle. L'API suit le format d'OpenAI et permet d'imposer un schéma JSON à la réponse avec `response_format`.
+
+### vLLM sur Cloud Run
+
+```bash
+mlops/deploy_vllm.sh   # il faut être connecté avec gcloud auth login
+```
+
+- **Modèle** : même image vLLM qu'en local. Le modèle est téléchargé depuis Hugging Face au démarrage, à la version `MODEL_REVISION` écrite dans le script.
+- **Accès** : une requête sans autorisation reçoit une erreur 403, sans réveiller le GPU.
+- **Coût** : environ 1,05 $ par heure d'instance allumée, sans redondance de zone. Sans requête, l'instance s'éteint et n'est plus facturée. Une alerte de budget prévient à 10, 25 et 40 €, sans couper le service.
+
+Mesures du 28 décembre 2026, réseau depuis la workstation locale compris :
+
+| Mesure | Résultat |
+|---|---|
+| Démarrage à froid | 230 et 281 s (2 mesures) |
+| 100 tokens, médiane sur 20 appels | 1,6 s |
+| 100 tokens, 8 appels simultanés | 1,7 s |
