@@ -2199,6 +2199,11 @@ dependencies = [
     { name = "trl" },
 ]
 
+[package.dev-dependencies]
+api = [
+    { name = "requests" },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "accelerate" },
@@ -2215,6 +2220,9 @@ requires-dist = [
     { name = "transformers" },
     { name = "trl" },
 ]
+
+[package.metadata.requires-dev]
+api = [{ name = "requests" }]
 
 [[package]]
 name = "packaging"

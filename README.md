@@ -13,6 +13,7 @@ P14/
 ├── mlops/                 # étape 3 : agent de triage et déploiement
 │   ├── triage_tree.json   # motifs, questions fermées et seuils des constantes
 │   ├── rules.py           # questionnaire adaptatif et règles d'alerte
+│   ├── agent.py           # motifs et niveau proposés par le LLM, combinés aux règles
 │   └── deploy_vllm.sh     # déploiement du modèle sur Cloud Run
 └── docs/                  # fiches du dataset et du modèle, détail de chaque étape
 ```
@@ -114,6 +115,13 @@ Une réponse ou une constante ne peut que relever le niveau de départ. Le quest
 Les niveaux viennent de la grille [FRENCH V1.2](https://www.sfmu.org/upload/referentielsSFMU/2019%2012%2006%20FRENCH%20pour%20PDF%20A4%20V1.2%20site.pdf) de la Société Française de Médecine d'Urgence (SFMU). Ses 6 niveaux sont ramenés à 3 : Tri 1 et 2 → maximale, 3A et 3B → modérée, 4 et 5 → différée. La relecture par des soignants est prévue dans la phase suivante.
 
 L'arbre complet est dans [docs/arbre_triage.md](docs/arbre_triage.md), à régénérer après une modification du JSON avec `uv run python -m mlops.rules`.
+
+### Rôle du LLM
+
+1. **Motif** : à partir du texte libre, le LLM classe les 14 motifs. L'agent propose les 3 plus probables et le soignant choisit.
+2. **Niveau et explication** : une fois le questionnaire rempli, le LLM propose un niveau et une phrase d'explication, dans un JSON au schéma imposé. Seules les réponses « oui » lui sont transmises : il lisait les « non » comme des signes présents.
+
+Le niveau final est le plus urgent entre celui du LLM et celui des règles. Si le LLM ne répond pas, les règles peuvent encore alerter (« maximale ») et l'évaluation revient au soignant.
 
 ### Cas annotés pour mesurer l'agent
 

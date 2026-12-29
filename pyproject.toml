@@ -22,8 +22,13 @@ dependencies = [
     "trl",
 ]
 
+[dependency-groups]
+# Agent et API, installables sans les dependances d'entrainement
+api = ["requests"]
+
 [tool.uv]
 package = false
+default-groups = ["api"]
 
 [tool.uv.sources]
 fr-core-news-md = { url = "https://github.com/explosion/spacy-models/releases/download/fr_core_news_md-3.8.0/fr_core_news_md-3.8.0-py3-none-any.whl" }
