@@ -54,8 +54,8 @@ s'arrêterait pas. Rendre ces lignes entraînables (`trainable_token_indices` de
 tête de sortie fusionnée contourne PEFT.
 
 Le gabarit est donc un ChatML sans balises `<think>` où la réponse de l'assistant se termine par `<|endoftext|>`, que
-le modèle sait produire. `<|im_start|>` / `<|im_end|>` ne délimitent que les messages en entrée. vLLM devra arrêter
-la génération sur `<|endoftext|>` et utiliser le gabarit enregistré avec le modèle.
+le modèle sait produire. `<|im_start|>` / `<|im_end|>` ne délimitent que les messages en entrée. vLLM arrête
+la génération sur `<|endoftext|>` et utilise le gabarit enregistré avec le modèle.
 
 ### Consignes système par type de tâche
 
@@ -192,8 +192,8 @@ défaut sans le supprimer.
    de paramètres et aucune donnée de triage dans les sources, ces limites sont attendues et les contrôles de
    sécurité les chiffrent.
 3. **À l'étape 3, la sécurité vient de l'agent** : sortie JSON imposée par vLLM, définition de chaque niveau dans la
-   consigne, règle déterministe « signe de gravité ou doute → niveau supérieur ». Les 20 cas `test`, dans les deux
-   ordres, mesureront le gain.
+   consigne, niveau fixé par des règles que le modèle ne peut que relever. Le gain, mesuré sur les 20 cas `test` dans
+   les deux ordres, est dans le [README](../README.md).
 4. **Pour la model card et la roadmap** : limites chiffrées (QCM au niveau du hasard, sous-triage, dépendance à la forme
    de la question, hallucinations relevées ci-dessus) et pistes d'amélioration (données de triage annotées, réponses
    ouvertes en français, modèle plus grand).

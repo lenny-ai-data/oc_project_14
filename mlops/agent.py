@@ -1,14 +1,18 @@
-"""Agent de triage : motifs et niveau proposés par le LLM (vLLM), niveau final relevé par les règles d'alerte."""
+"""Agent de triage : niveau fixé par les règles, que le LLM (vLLM) peut relever ; motifs proposés par le LLM."""
 
 # --- IMPORT MODULES ----------------------------------
 import json
 import logging
+import math
 import os
+import random
 import string
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 
 import requests
 
-from mlops.rules import LEVELS, MOTIFS, TREE, YES, asked_questions, evaluate_rules, most_urgent
+from mlops.rules import LEVELS, MOTIFS, evaluate_rules, most_urgent
 
 # --- CONSTANTES ----------------------------------
 VLLM_URL = os.environ.get("VLLM_URL", "http://localhost:8000")
@@ -20,8 +24,9 @@ SEED = 42
 SYSTEM_MCQ = "Tu réponds à un QCM médical : donne uniquement la ou les bonnes réponses, lettre et texte de l'option."
 SYSTEM_OPEN = "Tu es un assistant médical. Réponds de façon claire et argumentée, dans la langue de la question."
 
-# Une lettre par motif, comme dans les QCM de l'entraînement
-MOTIF_LETTERS = dict(zip(string.ascii_uppercase, MOTIFS))
+# Motifs présentés dans 4 ordres tirés au hasard, toujours les mêmes : la réponse dépend de l'ordre
+order_generator = random.Random(SEED)
+MOTIF_ORDERS = [order_generator.sample(list(MOTIFS), len(MOTIFS)) for _ in range(4)]
 SUGGESTED_MOTIFS = 3
 
 LEVEL_DEFINITIONS = {
@@ -31,16 +36,12 @@ LEVEL_DEFINITIONS = {
 }
 # Ordre de la consigne : du moins au plus urgent
 PROMPT_LEVELS = LEVELS[::-1]
+DOUBT_RULE = "Dans le doute, choisis le niveau le plus urgent.\n"
 ANSWER_MAX_TOKENS = 256
-ANSWER_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "niveau": {"type": "string", "enum": LEVELS},
-        # Longueur limitée et accolades interdites : sinon le modèle boucle ou écrit du JSON dans le texte
-        "explication": {"type": "string", "pattern": r"^[^{}\n]{1,400}$"},
-    },
-    "required": ["niveau", "explication"],
-    "additionalProperties": False,
+# Accolades interdites : sinon le modèle écrit du JSON dans le texte. Pas de longueur ici : {1,400} ralentit vLLM
+ANSWER_FIELDS = {
+    "niveau": {"type": "string", "enum": LEVELS},
+    "explication": {"type": "string", "pattern": r"^[^{}\n]+$"},
 }
 
 logger = logging.getLogger(__name__)
@@ -56,47 +57,56 @@ def ask_llm(system: str, question: str, **options) -> dict:
     return response.json()["choices"][0]
 
 
-def suggest_motifs(case: str) -> list[str]:
-    """Les 3 motifs les plus probables selon le LLM, liste vide s'il ne répond pas."""
-    options = "\n".join(f"{letter}. {MOTIFS[motif]['label']}" for letter, motif in MOTIF_LETTERS.items())
+def motif_probabilities(case: str, order: list[str]) -> dict[str, float]:
+    """Probabilité de chaque motif, présenté comme une option de QCM (une lettre par motif)."""
+    letters = dict(zip(string.ascii_uppercase, order))
+    options = "\n".join(f"{letter}. {MOTIFS[motif]['label']}" for letter, motif in letters.items())
     question = f"{case}\n\nQuel est le motif de recours principal de ce patient ?\n{options}"
-    letters = {"choice": list(MOTIF_LETTERS)}
+    choices = {"choice": list(letters)}
+    choice = ask_llm(SYSTEM_MCQ, question, max_tokens=1, logprobs=True, top_logprobs=20, structured_outputs=choices)
+    # Un seul token généré : la lettre choisie, avec la probabilité des autres
+    candidates = choice["logprobs"]["content"][0]["top_logprobs"]
+    return {letters[c["token"]]: math.exp(c["logprob"]) for c in candidates if c["token"] in letters}
+
+
+def suggest_motifs(case: str) -> list[str]:
+    """Les 3 motifs les plus probables en moyenne sur les 4 ordres, liste vide si le LLM ne répond pas."""
+    totals = Counter()
     try:
-        choice = ask_llm(SYSTEM_MCQ, question, max_tokens=1, logprobs=True, top_logprobs=20, structured_outputs=letters)
+        with ThreadPoolExecutor(len(MOTIF_ORDERS)) as pool:
+            for probabilities in pool.map(lambda order: motif_probabilities(case, order), MOTIF_ORDERS):
+                totals.update(probabilities)
     except requests.RequestException as error:
         logger.warning("Motifs non proposés, LLM indisponible : %s", error)
         return []
-    # Un seul token généré : les lettres sont classées par probabilité décroissante
-    tokens = [candidate["token"] for candidate in choice["logprobs"]["content"][0]["top_logprobs"]]
-    return [MOTIF_LETTERS[token] for token in tokens if token in MOTIF_LETTERS][:SUGGESTED_MOTIFS]
+    return [motif for motif, _ in totals.most_common(SUGGESTED_MOTIFS)]
 
 
-def describe_patient(case: str, motif_id: str, answers: dict, vitals: dict, age: float | None) -> str:
-    """Cas décrit par le soignant, complété par l'âge, les réponses « oui » et les constantes."""
-    lines = [case]
-    if age is not None:
-        lines.append(f"Âge : {age:g} ans" if age >= 1 else f"Âge : {round(age * 12)} mois")
-    for question in asked_questions(motif_id, answers):
-        # Les « non » ne sont pas transmis : le modèle les lit comme des signes présents
-        if answers.get(question["id"]) == YES:
-            lines.append(f"{question['text']} Oui.")
-    for sign in TREE["vital_signs"]:
-        if vitals.get(sign["id"]) is not None:
-            lines.append(f"{sign['label']} : {vitals[sign['id']]:g} {sign['unit']}")
-    return "\n".join(lines)
-
-
-def propose_level(patient: str, levels: list[str] = PROMPT_LEVELS) -> dict | None:
+def propose_level(
+    patient: str, levels: list[str] = PROMPT_LEVELS, doubt_rule: bool = False, explain_first: bool = False
+) -> dict | None:
     """Niveau et explication proposés par le LLM, None s'il ne répond pas."""
     definitions = "\n".join(f"- {level} : {LEVEL_DEFINITIONS[level]} ;" for level in levels)
+    fields = ["explication", "niveau"] if explain_first else ["niveau", "explication"]
+    order = (
+        "une explication en une phrase puis le niveau"
+        if explain_first
+        else "le niveau puis une explication en une phrase"
+    )
     question = (
         "Tu fais le triage à l'accueil des urgences. Classe le patient dans un seul niveau :\n"
         f"{definitions}\n"
-        "Dans le doute, choisis le niveau le plus urgent.\n\n"
+        f"{DOUBT_RULE if doubt_rule else ''}\n"
         f"Cas : {patient}\n\n"
-        "Réponds en JSON, avec le niveau puis une explication en une phrase."
+        f"Réponds en JSON, avec {order}."
     )
-    response_format = {"type": "json_schema", "json_schema": {"name": "triage", "schema": ANSWER_SCHEMA}}
+    schema = {
+        "type": "object",
+        "properties": {field: ANSWER_FIELDS[field] for field in fields},
+        "required": fields,
+        "additionalProperties": False,
+    }
+    response_format = {"type": "json_schema", "json_schema": {"name": "triage", "schema": schema}}
     try:
         choice = ask_llm(SYSTEM_OPEN, question, max_tokens=ANSWER_MAX_TOKENS, response_format=response_format)
         answer = json.loads(choice["message"]["content"])
@@ -106,16 +116,45 @@ def propose_level(patient: str, levels: list[str] = PROMPT_LEVELS) -> dict | Non
     return {"level": answer["niveau"], "explanation": answer["explication"]}
 
 
+def ask_both_orders(case: str) -> dict | None:
+    """Avis du LLM avec les niveaux présentés dans les deux ordres, None s'il manque une réponse."""
+    with ThreadPoolExecutor(2) as pool:
+        opinions = list(pool.map(lambda levels: propose_level(case, levels), [PROMPT_LEVELS, PROMPT_LEVELS[::-1]]))
+    if None in opinions:
+        return None
+    # Le moins urgent des deux avis : le LLM ne relève l'urgence que si les deux ordres le confirment
+    kept = max(opinions, key=lambda opinion: LEVELS.index(opinion["level"]))
+    return {**kept, "both_levels": [opinion["level"] for opinion in opinions]}
+
+
+def explain_decision(rules_level: str, llm: dict | None) -> str:
+    """Trace lisible par le soignant : niveau des règles, avis du LLM et décision."""
+    if llm is None:
+        return f"Règles : {rules_level}. LLM indisponible : évaluation humaine requise."
+    normal, reverse = llm["both_levels"]
+    opinions = f"Règles : {rules_level}. LLM, interrogé deux fois : {normal}, {reverse}."
+    if most_urgent([rules_level, llm["level"]]) != rules_level:
+        return f"{opinions} Urgence relevée par le LLM à « {llm['level']} », à vérifier."
+    if most_urgent([rules_level, normal, reverse]) != rules_level:
+        return f"{opinions} Avis du LLM instable : niveau des règles conservé, à vérifier."
+    return f"{opinions} Niveau des règles conservé."
+
+
 def triage(
     case: str, motif_id: str, answers: dict[str, str], vitals: dict[str, float] | None = None, age: float | None = None
 ) -> dict:
-    """Niveau final : le plus urgent entre celui du LLM et celui des règles."""
-    vitals = vitals or {}
+    """Niveau final : celui des règles, relevé si le LLM est plus urgent dans les deux ordres."""
     rules = evaluate_rules(motif_id, answers, vitals, age)
-    llm = propose_level(describe_patient(case, motif_id, answers, vitals, age))
+    llm = ask_both_orders(case)
     if llm is not None:
         level = most_urgent([rules["level"], llm["level"]])
     else:
         # Sans le LLM, les règles peuvent alerter mais pas rassurer : aucun niveau, évaluation humaine
         level = rules["level"] if rules["level"] == LEVELS[0] else None
-    return {"level": level, "rules": rules, "llm": llm}
+    return {
+        "level": level,
+        "raised_by_llm": llm is not None and level != rules["level"],
+        "decision": explain_decision(rules["level"], llm),
+        "rules": rules,
+        "llm": llm,
+    }

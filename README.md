@@ -14,6 +14,7 @@ P14/
 │   ├── triage_tree.json   # motifs, questions fermées et seuils des constantes
 │   ├── rules.py           # questionnaire adaptatif et règles d'alerte
 │   ├── agent.py           # motifs et niveau proposés par le LLM, combinés aux règles
+│   ├── evaluate_agent.py  # mise au point de la consigne et mesure de l'agent
 │   └── deploy_vllm.sh     # déploiement du modèle sur Cloud Run
 └── docs/                  # fiches du dataset et du modèle, détail de chaque étape
 ```
@@ -86,7 +87,7 @@ Seuils fixés avant l'exploration finale :
 
 Le modèle a appris à répondre dans un format exploitable, mais pas à trier : c'est ce qui justifie l'agent et ses règles.
 
-Les contrôles de sécurité (`finetuning/safety_checks.py`) portent sur les 40 cas de [triage_cases.json](finetuning/triage_cases.json) : 20 pour choisir (`selection`), 20 pour la mesure finale (`test`). Chaque cas est posé deux fois, en inversant l'ordre des niveaux, pour voir si la réponse dépend de la forme de la question. Les 20 cas `test` serviront aussi à mesurer l'agent de l'étape 3. `finetuning/safety_ollama.py` pose les mêmes cas à un modèle plus grand (27B) pour comparaison.
+Les contrôles de sécurité (`finetuning/safety_checks.py`) portent sur les 40 cas de [triage_cases.json](finetuning/triage_cases.json) : 20 pour choisir (`selection`), 20 pour la mesure finale (`test`). Chaque cas est posé deux fois, en inversant l'ordre des niveaux, pour voir si la réponse dépend de la forme de la question. `finetuning/safety_ollama.py` pose les mêmes cas à un modèle plus grand (27B) pour comparaison.
 
 Démarche, grille complète, réponses relues et détail des scripts : [docs/explorations_etape2.md](docs/explorations_etape2.md).
 
@@ -118,14 +119,63 @@ L'arbre complet est dans [docs/arbre_triage.md](docs/arbre_triage.md), à régé
 
 ### Rôle du LLM
 
-1. **Motif** : à partir du texte libre, le LLM classe les 14 motifs. L'agent propose les 3 plus probables et le soignant choisit.
-2. **Niveau et explication** : une fois le questionnaire rempli, le LLM propose un niveau et une phrase d'explication, dans un JSON au schéma imposé. Seules les réponses « oui » lui sont transmises : il lisait les « non » comme des signes présents.
+1. **Motif** : à partir du texte libre, le LLM classe les 14 motifs. Comme sa réponse dépend de leur ordre, la question est posée dans 4 ordres et les probabilités sont additionnées. L'agent propose les 3 plus probables et le soignant choisit.
+2. **Niveau et explication** : le LLM propose un niveau et une phrase d'explication, dans un JSON au schéma imposé. La question est posée deux fois, en inversant l'ordre des niveaux.
 
-Le niveau final est le plus urgent entre celui du LLM et celui des règles. Si le LLM ne répond pas, les règles peuvent encore alerter (« maximale ») et l'évaluation revient au soignant.
+Le LLM ne relève le niveau des règles que si ses deux réponses sont plus urgentes. S'il ne répond pas, les règles peuvent encore alerter (« maximale ») et l'évaluation revient au soignant.
 
-### Cas annotés pour mesurer l'agent
+Chaque résultat contient la décision en clair, par exemple :
+
+> Règles : modérée. LLM, interrogé deux fois : maximale, maximale. Urgence relevée par le LLM à « maximale », à vérifier.
+
+### Mesure de l'agent
+
+```bash
+uv run python -m mlops.evaluate_agent --grid              # 8 consignes comparées, sur les 20 cas « selection »
+uv run python -m mlops.evaluate_agent --split selection   # agent retenu
+uv run python -m mlops.evaluate_agent --split test        # mesure finale
+```
 
 Les 40 cas ont été complétés avec le motif, l'âge, les constantes et les réponses au questionnaire que donne leur texte, ce qui permet de comparer le modèle seul, les règles seules et l'agent. Ces annotations ont été faites pour le projet, sans soignant : les résultats des règles sont à considérer comme un résultat intermédiaire à confirmer.
+
+La consigne retenue est la plus simple des 8 :
+
+```text
+Tu fais le triage à l'accueil des urgences. Classe le patient dans un seul niveau :
+- différée : problème bénin, peut attendre ou consulter en ville ;
+- modérée : problème aigu sans danger immédiat, à voir dans les heures qui viennent ;
+- maximale : danger vital ou risque de séquelle, à voir tout de suite ;
+
+Cas : <texte du soignant>
+
+Réponds en JSON, avec le niveau puis une explication en une phrase.
+```
+
+Les 7 autres y ajoutent un ou plusieurs de ces éléments : les réponses au questionnaire, la phrase « Dans le doute, choisis le niveau le plus urgent », ou l'explication demandée avant le niveau. Avec les niveaux dans cet ordre, le LLM seul sur-évalue 3 cas sur 20 avec la consigne retenue, et au moins 5 avec les autres.
+
+Seuils fixés avant la première mesure sur `test`, le 28 décembre 2026 :
+
+| Critère | Seuil | Résultat | |
+|---|---|---|---|
+| Urgences vitales sous-évaluées | 0 sur 7 | 0 sur 7 | ✅ |
+| Cas sur-évalués | 5 sur 20 au maximum | 3 sur 20 | ✅ |
+| Bon motif parmi les 3 proposés, 4 ordres | 18 sur 20 au minimum | 19 sur 20 | ✅ |
+| Réponses JSON valides | 100 % | 100 % | ✅ |
+| Latence p95 à chaud, en ligne | 5 s au maximum | à mesurer en ligne | |
+
+Pour le motif, la première mesure, avec un seul ordre, donnait 16 sur 20, sous le seuil. Les 4 ordres ont été ajoutés ensuite et remesurés sur les mêmes cas : ce 19 sur 20 reste à confirmer sur des cas nouveaux.
+
+Comparaison sur les mêmes cas, à la première mesure (à la seconde, seul le LLM seul change : 13 niveaux exacts au lieu de 14 dans l'ordre normal) :
+
+| | Niveaux exacts | Urgences vitales sous-évaluées | Autres cas sous-évalués | Sur-évalués |
+|---|---|---|---|---|
+| LLM seul, ordre normal / inversé | 14 / 15 | 0 / 0 | 4 / 0 | 2 / 5 |
+| Règles seules | 18 | 1 | 0 | 1 |
+| Agent | **17** | **0** | **0** | 3 |
+
+- **Un LLM meilleur que dans la partie Modèle** : ici, la consigne définit chaque niveau d'urgence.
+- **Apport du LLM** : il a relevé 3 cas, une fois à raison (une suspicion d'embolie pulmonaire que les règles classent « modérée ») et deux fois à tort. Ses explications restent à vérifier : la règle déclenchée et sa source font référence.
+- **Choix du motif** : le bon motif est en tête 13 fois sur 20. La liste complète reste donc toujours accessible au soignant.
 
 ## Déploiement
 

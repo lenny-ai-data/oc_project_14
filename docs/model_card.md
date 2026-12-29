@@ -67,7 +67,7 @@ Consignes système utilisées à l'entraînement :
 
 ## Usage prévu
 
-- **Prévu** : brique d'un démonstrateur de formation. Un agent l'interroge sur un cas décrit par un soignant, impose le format de sortie et applique des règles de sécurité (signes de gravité, doute → niveau supérieur). Le soignant garde la décision.
+- **Prévu** : brique d'un démonstrateur de formation. Un agent l'interroge sur un cas décrit par un soignant, impose le format de sortie et applique des règles de sécurité, dont le modèle ne peut que relever le niveau. Le soignant garde la décision.
 - **Hors périmètre** :
   - Triage ou diagnostic sans supervision humaine.
   - Usage clinique réel.
