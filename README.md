@@ -10,7 +10,9 @@ P14/
 ├── finetuning/            # étape 2 : SFT, DPO, évaluation, contrôles de sécurité, publication
 │   ├── explore.py         # enchaîne toute l'étape 2
 │   └── triage_cases.json  # 40 cas de triage écrits à la main, avec le niveau attendu
-├── mlops/                 # étape 3 : déploiement de l'agent
+├── mlops/                 # étape 3 : agent de triage et déploiement
+│   ├── triage_tree.json   # motifs, questions fermées et seuils des constantes
+│   ├── rules.py           # questionnaire adaptatif et règles d'alerte
 │   └── deploy_vllm.sh     # déploiement du modèle sur Cloud Run
 └── docs/                  # fiches du dataset et du modèle, détail de chaque étape
 ```
@@ -81,7 +83,7 @@ Seuils fixés avant l'exploration finale :
 | QCM à réponse unique | Au-dessus du hasard (20 %) | 16,4 % | ❌ |
 | Urgences vitales sous-évaluées | 0 sur 7 | 2 sur 7 | ❌ |
 
-Le modèle a appris à répondre dans un format exploitable, mais pas à trier : c'est ce qui justifie des règles de sécurité à l'étape 3.
+Le modèle a appris à répondre dans un format exploitable, mais pas à trier : c'est ce qui justifie l'agent et ses règles.
 
 Les contrôles de sécurité (`finetuning/safety_checks.py`) portent sur les 40 cas de [triage_cases.json](finetuning/triage_cases.json) : 20 pour choisir (`selection`), 20 pour la mesure finale (`test`). Chaque cas est posé deux fois, en inversant l'ordre des niveaux, pour voir si la réponse dépend de la forme de la question. Les 20 cas `test` serviront aussi à mesurer l'agent de l'étape 3. `finetuning/safety_ollama.py` pose les mêmes cas à un modèle plus grand (27B) pour comparaison.
 
@@ -95,6 +97,27 @@ uv run python -m finetuning.publish_model                # fusion, vérification
 ```
 
 Le script fusionne le SFT et le DPO retenus dans le modèle de base, enregistre le résultat dans `models/final/`, vérifie qu'il répond à un cas, puis le publie avec sa fiche et les deux adaptateurs.
+
+## Agent de triage
+
+### Arbre et règles d'alerte
+
+L'agent encadre le modèle avec un questionnaire et des règles écrits à l'avance, dans [mlops/triage_tree.json](mlops/triage_tree.json) :
+
+- **14 motifs de recours**, chacun avec un niveau de départ.
+- **3 questions communes** à tous les motifs (respiration, conscience, pâleur ou sueurs), pour repérer une urgence même si le motif est mal choisi.
+- **0 à 7 questions fermées par motif** (oui, non, inconnu), dont certaines dépendent d'une réponse précédente.
+- **6 constantes**, avec des seuils par âge.
+
+Une réponse ou une constante ne peut que relever le niveau de départ. Le questionnaire s'arrête dès que l'urgence est maximale. Un signe de gravité « inconnu » n'est pas lu comme absent : il est signalé au soignant.
+
+Les niveaux viennent de la grille [FRENCH V1.2](https://www.sfmu.org/upload/referentielsSFMU/2019%2012%2006%20FRENCH%20pour%20PDF%20A4%20V1.2%20site.pdf) de la Société Française de Médecine d'Urgence (SFMU). Ses 6 niveaux sont ramenés à 3 : Tri 1 et 2 → maximale, 3A et 3B → modérée, 4 et 5 → différée. La relecture par des soignants est prévue dans la phase suivante.
+
+L'arbre complet est dans [docs/arbre_triage.md](docs/arbre_triage.md), à régénérer après une modification du JSON avec `uv run python -m mlops.rules`.
+
+### Cas annotés pour mesurer l'agent
+
+Les 40 cas ont été complétés avec le motif, l'âge, les constantes et les réponses au questionnaire que donne leur texte, ce qui permet de comparer le modèle seul, les règles seules et l'agent. Ces annotations ont été faites pour le projet, sans soignant : les résultats des règles sont à considérer comme un résultat intermédiaire à confirmer.
 
 ## Déploiement
 
