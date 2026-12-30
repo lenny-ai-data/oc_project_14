@@ -16,6 +16,7 @@ P14/
 │   ├── agent.py           # motifs et niveau proposés par le LLM, combinés aux règles
 │   ├── evaluate_agent.py  # mise au point de la consigne et mesure de l'agent
 │   ├── api.py             # API FastAPI, contrôle des entrées et trace d'audit
+│   ├── interface.py       # interface de démonstration Gradio, montée dans l'API
 │   └── deploy_vllm.sh     # déploiement du modèle sur Cloud Run
 └── docs/                  # fiches du dataset et du modèle, détail de chaque étape
 ```
@@ -178,13 +179,15 @@ Comparaison sur les mêmes cas, à la première mesure (à la seconde, seul le L
 - **Apport du LLM** : il a relevé 3 cas, une fois à raison (une suspicion d'embolie pulmonaire que les règles classent « modérée ») et deux fois à tort. Ses explications restent à vérifier : la règle déclenchée et sa source font référence.
 - **Choix du motif** : le bon motif est en tête 13 fois sur 20. La liste complète reste donc toujours accessible au soignant.
 
-## API
+## API et interface
 
 ```bash
-API_KEY=... uv run uvicorn mlops.api:app --port 8080
+API_KEY=... DEMO_PASSWORD=... uv run uvicorn mlops.interface:app --port 8080
 ```
 
-La documentation interactive est sur `/docs`. L'API appelle vLLM à l'adresse `VLLM_URL` (`http://localhost:8000` par défaut).
+Un seul serveur donne accès à l'interface sur `/`, à l'API sur les routes ci-dessous et à sa documentation interactive sur `/docs`. Il appelle vLLM à l'adresse `VLLM_URL` (`http://localhost:8000` par défaut).
+
+### API
 
 | Route | Entrée | Réponse |
 |---|---|---|
@@ -203,6 +206,14 @@ curl localhost:8080/triage -H "X-API-Key: $API_KEY" -H "Content-Type: applicatio
 - **Contrôle des entrées** : erreur 422 si une constante est hors bornes ou donnée sans âge, ou si un champ, un motif ou une question n'existe pas.
 - **LLM indisponible** : `/motifs` donne seulement la liste complète, et `/triage` renvoie `level: null`, sauf si les règles classent le cas en urgence maximale.
 - **Trace d'audit** : une ligne JSON par appel traité, sur la sortie standard (identifiant, date, entrée, réponse, version du modèle, latence). Le texte du cas y figure en entier : ne saisir aucune donnée réelle dans ce POC.
+
+### Interface de démonstration
+
+Une page Gradio (utilisateur `chsa`, mot de passe `DEMO_PASSWORD`) : cas en texte libre, motif, questions une par une, constantes, puis niveau d'urgence. Elle appelle les fonctions de l'API, donc avec les mêmes contrôles et la même trace d'audit.
+
+- **Résultat** : niveau, avis du LLM « à vérifier » et signes de gravité restés sans réponse. Les règles déclenchées et leur source s'ouvrent au clic (« Détails »).
+- **État du modèle** : « connecté » ou « hors ligne », avec dans ce cas un bouton pour le réveiller. Ouvrir la page ne réveille pas le GPU. Après 10 minutes sans appel, le modèle est affiché hors ligne.
+- **Confidentialité** : l'historique et les statistiques d'usage de Gradio sont désactivés.
 
 ## Déploiement
 

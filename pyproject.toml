@@ -24,7 +24,7 @@ dependencies = [
 
 [dependency-groups]
 # Agent et API, installables sans les dependances d'entrainement
-api = ["fastapi", "requests", "uvicorn"]
+api = ["fastapi", "gradio", "requests", "uvicorn"]
 
 [tool.uv]
 package = false

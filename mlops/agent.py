@@ -7,6 +7,7 @@ import math
 import os
 import random
 import string
+import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
@@ -46,15 +47,37 @@ ANSWER_FIELDS = {
 
 logger = logging.getLogger(__name__)
 
+# Heure de la dernière réponse de vLLM : son état est connu sans l'interroger, ce qui le réveillerait
+llm_state = {"last_answer": None}
+
 
 # --- FONCTIONS ----------------------------------
+def call_vllm(method: str, path: str, **options) -> requests.Response:
+    """Appel à vLLM, qui note l'heure de la réponse ou l'oublie en cas d'échec."""
+    try:
+        response = requests.request(method, f"{VLLM_URL}{path}", **options)
+        response.raise_for_status()
+    except requests.RequestException:
+        llm_state["last_answer"] = None
+        raise
+    llm_state["last_answer"] = time.monotonic()
+    return response
+
+
 def ask_llm(system: str, question: str, **options) -> dict:
     """Réponse de vLLM à une question, en génération gloutonne."""
     messages = [{"role": "system", "content": system}, {"role": "user", "content": question}]
     body = {"model": MODEL_NAME, "messages": messages, "temperature": 0, "seed": SEED, **options}
-    response = requests.post(f"{VLLM_URL}/v1/chat/completions", json=body, timeout=TIMEOUT_SECONDS)
-    response.raise_for_status()
-    return response.json()["choices"][0]
+    return call_vllm("POST", "/v1/chat/completions", json=body, timeout=TIMEOUT_SECONDS).json()["choices"][0]
+
+
+def llm_ready() -> bool:
+    """Vrai si vLLM est chargé ; sur Cloud Run, cette requête réveille le GPU."""
+    try:
+        call_vllm("GET", "/health", timeout=10)
+    except requests.RequestException:
+        return False
+    return True
 
 
 def motif_probabilities(case: str, order: list[str]) -> dict[str, float]:
@@ -128,7 +151,7 @@ def ask_both_orders(case: str) -> dict | None:
 
 
 def explain_decision(rules_level: str, llm: dict | None) -> str:
-    """Trace lisible par le soignant : niveau des règles, avis du LLM et décision."""
+    """Décision en clair pour l'audit : niveau des règles, avis du LLM et choix final."""
     if llm is None:
         return f"Règles : {rules_level}. LLM indisponible : évaluation humaine requise."
     normal, reverse = llm["both_levels"]

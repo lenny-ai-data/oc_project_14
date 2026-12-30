@@ -32,7 +32,7 @@ CaseText = Annotated[str, Field(min_length=3, max_length=2000, description="Cas 
 class StrictModel(BaseModel):
     """Champ inconnu refusé : une faute de frappe ne doit pas faire ignorer une information."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
 
 class CaseRequest(StrictModel):
@@ -82,7 +82,7 @@ class TriageResponse(BaseModel):
     model_revision: str
     level: Level | None = Field(description="null : LLM indisponible, évaluation humaine requise")
     raised_by_llm: bool
-    decision: str = Field(description="Trace en clair pour le soignant")
+    decision: str = Field(description="Décision en clair, pour l'audit")
     rules: dict
     llm: dict | None
 
@@ -110,16 +110,16 @@ def trace(route: str, request: BaseModel, response: dict, start: float) -> dict:
 
 
 # --- ROUTES ----------------------------------
-app = FastAPI(title="Aide au triage - CHSA", description="POC : aide au soignant, pas un diagnostic.")
+api = FastAPI(title="Aide au triage - CHSA", description="POC : aide au soignant, pas un diagnostic.")
 
 
-@app.get("/health")
+@api.get("/health")
 def health() -> dict:
     """État de l'API seule : interroger vLLM réveillerait le GPU."""
     return {"status": "ok"}
 
 
-@app.post("/motifs", dependencies=[Depends(check_key)])
+@api.post("/motifs", dependencies=[Depends(check_key)])
 def motifs(request: CaseRequest) -> dict:
     """Les 3 motifs les plus probables, puis la liste complète : le soignant choisit."""
     start = time.perf_counter()
@@ -128,7 +128,7 @@ def motifs(request: CaseRequest) -> dict:
     return trace("/motifs", request, {"suggested": suggested, "motifs": labels}, start)
 
 
-@app.post("/questions", dependencies=[Depends(check_key)])
+@api.post("/questions", dependencies=[Depends(check_key)])
 def questions(request: QuestionRequest) -> dict:
     """Prochaine question à poser, null si le questionnaire est fini."""
     start = time.perf_counter()
@@ -138,7 +138,7 @@ def questions(request: QuestionRequest) -> dict:
     return trace("/questions", request, {"question": question}, start)
 
 
-@app.post("/triage", dependencies=[Depends(check_key)])
+@api.post("/triage", dependencies=[Depends(check_key)])
 def triage_patient(request: TriageRequest) -> TriageResponse:
     """Niveau d'urgence, règles déclenchées et avis du LLM."""
     start = time.perf_counter()
