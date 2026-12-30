@@ -15,6 +15,7 @@ P14/
 │   ├── rules.py           # questionnaire adaptatif et règles d'alerte
 │   ├── agent.py           # motifs et niveau proposés par le LLM, combinés aux règles
 │   ├── evaluate_agent.py  # mise au point de la consigne et mesure de l'agent
+│   ├── api.py             # API FastAPI, contrôle des entrées et trace d'audit
 │   └── deploy_vllm.sh     # déploiement du modèle sur Cloud Run
 └── docs/                  # fiches du dataset et du modèle, détail de chaque étape
 ```
@@ -124,7 +125,7 @@ L'arbre complet est dans [docs/arbre_triage.md](docs/arbre_triage.md), à régé
 
 Le LLM ne relève le niveau des règles que si ses deux réponses sont plus urgentes. S'il ne répond pas, les règles peuvent encore alerter (« maximale ») et l'évaluation revient au soignant.
 
-Chaque résultat contient la décision en clair, par exemple :
+Chaque résultat contient la décision en clair, gardée dans la trace d'audit, par exemple :
 
 > Règles : modérée. LLM, interrogé deux fois : maximale, maximale. Urgence relevée par le LLM à « maximale », à vérifier.
 
@@ -176,6 +177,32 @@ Comparaison sur les mêmes cas, à la première mesure (à la seconde, seul le L
 - **Un LLM meilleur que dans la partie Modèle** : ici, la consigne définit chaque niveau d'urgence.
 - **Apport du LLM** : il a relevé 3 cas, une fois à raison (une suspicion d'embolie pulmonaire que les règles classent « modérée ») et deux fois à tort. Ses explications restent à vérifier : la règle déclenchée et sa source font référence.
 - **Choix du motif** : le bon motif est en tête 13 fois sur 20. La liste complète reste donc toujours accessible au soignant.
+
+## API
+
+```bash
+API_KEY=... uv run uvicorn mlops.api:app --port 8080
+```
+
+La documentation interactive est sur `/docs`. L'API appelle vLLM à l'adresse `VLLM_URL` (`http://localhost:8000` par défaut).
+
+| Route | Entrée | Réponse |
+|---|---|---|
+| `GET /health` | | État de l'API seule, sans clé et sans interroger vLLM (cela réveillerait le GPU) |
+| `POST /motifs` | Texte du cas | Les 3 motifs proposés par le LLM en plus de la liste complète |
+| `POST /questions` | Motif, réponses déjà données | Prochaine question, `null` si le questionnaire est fini |
+| `POST /triage` | Texte, motif, réponses, âge, constantes | Niveau, décision en clair, règles déclenchées, avis du LLM |
+
+```bash
+curl localhost:8080/triage -H "X-API-Key: $API_KEY" -H "Content-Type: application/json" -d '{
+  "case": "Homme de 60 ans, douleur dans la poitrine depuis une heure",
+  "motif": "poitrine", "answers": {"poitrine_typique": "oui"}, "age": 60, "vitals": {"spo2": 96}}'
+```
+
+- **Accès** : clé dans l'en-tête `X-API-Key`, sinon erreur 401.
+- **Contrôle des entrées** : erreur 422 si une constante est hors bornes ou donnée sans âge, ou si un champ, un motif ou une question n'existe pas.
+- **LLM indisponible** : `/motifs` donne seulement la liste complète, et `/triage` renvoie `level: null`, sauf si les règles classent le cas en urgence maximale.
+- **Trace d'audit** : une ligne JSON par appel traité, sur la sortie standard (identifiant, date, entrée, réponse, version du modèle, latence). Le texte du cas y figure en entier : ne saisir aucune donnée réelle dans ce POC.
 
 ## Déploiement
 

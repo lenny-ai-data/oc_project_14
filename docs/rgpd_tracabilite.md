@@ -108,4 +108,4 @@ Un déploiement au CHSA traiterait cette fois de vraies données de patients de 
 - **Un hébergement certifié HDS.** En France, les données de santé doivent être hébergées par un Hébergeur de Données de Santé certifié. La démonstration sur Google Cloud Run n'utilise aucune donnée réelle. En production, il faudrait une offre certifiée HDS.
 - **Une base légale et l'information des patients.** Pour une aide au triage, c'est la mission de soin de l'établissement, avec l'information des patients et le droit d'opposition prévus.
 - **Une meilleure anonymisation des données d'entraînement.** Un détecteur d'entités entraîné sur des textes médicaux, une liste de médicaments à protéger et une relecture humaine sur un échantillon plus large.
-- **La traçabilité des accès et des interactions.** Qui consulte quoi, et quand. C'est prévu pour l'agent à l'étape 3.
+- **La traçabilité des accès et des interactions.** Qui consulte quoi, et quand. L'agent garde déjà une trace de chaque interaction.

@@ -2201,7 +2201,9 @@ dependencies = [
 
 [package.dev-dependencies]
 api = [
+    { name = "fastapi" },
     { name = "requests" },
+    { name = "uvicorn" },
 ]
 
 [package.metadata]
@@ -2222,7 +2224,11 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
-api = [{ name = "requests" }]
+api = [
+    { name = "fastapi" },
+    { name = "requests" },
+    { name = "uvicorn" },
+]
 
 [[package]]
 name = "packaging"
