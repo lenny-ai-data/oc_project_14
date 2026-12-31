@@ -18,6 +18,7 @@ P14/
 │   ├── api.py             # API FastAPI, contrôle des entrées et trace d'audit
 │   ├── interface.py       # interface de démonstration Gradio, montée dans l'API
 │   └── deploy_vllm.sh     # déploiement du modèle sur Cloud Run
+├── tests/                 # tests de l'agent, de l'API et de l'interface, vLLM simulé
 ├── docs/                  # fiches du dataset et du modèle, détail de chaque étape
 ├── Dockerfile             # image de l'API et de l'interface
 ├── compose.yaml           # démonstration complète sur la workstation locale : vLLM et API
@@ -219,6 +220,23 @@ Une page Gradio (utilisateur `chsa`, mot de passe `DEMO_PASSWORD`) : cas en text
 - **Résultat** : niveau, avis du LLM « à vérifier » et signes de gravité restés sans réponse. Les règles déclenchées et leur source s'ouvrent au clic (« Détails »).
 - **État du modèle** : « connecté » ou « hors ligne », avec dans ce cas un bouton pour le réveiller. Ouvrir la page ne réveille pas le GPU. Après 10 minutes sans appel, le modèle est affiché hors ligne.
 - **Confidentialité** : l'historique et les statistiques d'usage de Gradio sont désactivés.
+
+## Tests
+
+```bash
+uv run pytest                          # échoue sous 90 % de couverture
+uv run ruff check .                    # erreurs de code
+uv run ruff format --check mlops tests # mise en forme
+```
+
+Les tests portent sur le code mis en ligne (`mlops/`). vLLM est simulé, donc ils tournent en quelques secondes sans GPU, sans réseau et sans secret. Ils vérifient notamment ces points :
+
+- Le LLM ne peut que relever le niveau des règles. Sans lui, l'agent ne donne aucun niveau rassurant.
+- Une saisie incohérente est refusée et un champ vide n'est jamais lu comme zéro.
+- Chaque appel laisse une trace d'audit.
+- Les règles ne ratent aucune urgence vitale de plus sur les 40 cas annotés : une modification de l'arbre qui en ferait rater une bloque les tests.
+
+La qualité du modèle lui-même se mesure à part, avec `mlops.evaluate_agent`, avant de changer de version.
 
 ## Déploiement
 
