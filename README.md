@@ -18,7 +18,10 @@ P14/
 │   ├── api.py             # API FastAPI, contrôle des entrées et trace d'audit
 │   ├── interface.py       # interface de démonstration Gradio, montée dans l'API
 │   └── deploy_vllm.sh     # déploiement du modèle sur Cloud Run
-└── docs/                  # fiches du dataset et du modèle, détail de chaque étape
+├── docs/                  # fiches du dataset et du modèle, détail de chaque étape
+├── Dockerfile             # image de l'API et de l'interface
+├── compose.yaml           # démonstration complète sur la workstation locale : vLLM et API
+└── .env.example           # secrets à définir dans .env, non versionné
 ```
 
 Les dossiers `data/`, `models/` et `mlruns/` (suivi MLflow) sont créés par les scripts et ne sont pas versionnés.
@@ -182,7 +185,8 @@ Comparaison sur les mêmes cas, à la première mesure (à la seconde, seul le L
 ## API et interface
 
 ```bash
-API_KEY=... DEMO_PASSWORD=... uv run uvicorn mlops.interface:app --port 8080
+cp .env.example .env   # une seule fois, puis choisir API_KEY et DEMO_PASSWORD
+uv run --env-file .env uvicorn mlops.interface:app --port 8080
 ```
 
 Un seul serveur donne accès à l'interface sur `/`, à l'API sur les routes ci-dessous et à sa documentation interactive sur `/docs`. Il appelle vLLM à l'adresse `VLLM_URL` (`http://localhost:8000` par défaut).
@@ -197,6 +201,7 @@ Un seul serveur donne accès à l'interface sur `/`, à l'API sur les routes ci-
 | `POST /triage` | Texte, motif, réponses, âge, constantes | Niveau, décision en clair, règles déclenchées, avis du LLM |
 
 ```bash
+source .env   # pour avoir API_KEY dans ce terminal
 curl localhost:8080/triage -H "X-API-Key: $API_KEY" -H "Content-Type: application/json" -d '{
   "case": "Homme de 60 ans, douleur dans la poitrine depuis une heure",
   "motif": "poitrine", "answers": {"poitrine_typique": "oui"}, "age": 60, "vitals": {"spo2": 96}}'
@@ -217,19 +222,27 @@ Une page Gradio (utilisateur `chsa`, mot de passe `DEMO_PASSWORD`) : cas en text
 
 ## Déploiement
 
-### Serveur vLLM
+### Démonstration complète sur la workstation locale
 
-Le modèle fusionné de `models/final/` est servi par l'image officielle de vLLM, à une version figée, accessible depuis la machine seulement :
+`compose.yaml` lance deux conteneurs, accessibles depuis la machine seulement : le modèle servi par vLLM (port 8000), et l'API avec l'interface (port 8080).
 
 ```bash
-docker run -d --rm --name p14-vllm --gpus all --ipc=host -p 127.0.0.1:8000:8000 \
-  -v "$PWD/models/final:/model:ro" vllm/vllm-openai:v0.36.0 \
-  /model --served-model-name chsa-triage --max-model-len 4096 --gpu-memory-utilization 0.5
-curl localhost:8000/health   # répond quand le modèle est chargé, en moins d'une minute
-docker stop p14-vllm         # libère le GPU
+cp .env.example .env              # puis choisir API_KEY et DEMO_PASSWORD
+docker compose up -d --build      # interface sur http://localhost:8080
+docker compose logs -f api        # traces d'audit
+docker compose down               # arrête tout et libère le GPU
 ```
 
-Il utilise au plus la moitié du GPU, partagé avec d'autres services. Le gabarit ChatML et le token de fin sont lus dans le dossier du modèle. L'API suit le format d'OpenAI et permet d'imposer un schéma JSON à la réponse avec `response_format`.
+Pour développer sans reconstruire l'image, on lance le modèle seul, puis l'API :
+
+```bash
+docker compose up -d vllm
+uv run --env-file .env uvicorn mlops.interface:app --port 8080
+```
+
+- **Image de l'API** (`Dockerfile`) : Python et le groupe de dépendances `api`, aux versions de `uv.lock`, sans PyTorch. Le serveur ne tourne pas en root. `.dockerignore` ne laisse entrer que le code de l'agent : ni données, ni modèles, ni secrets.
+- **vLLM** : image officielle à une version figée, modèle fusionné lu dans `models/final/`, prêt en moins d'une minute. Il utilise au plus la moitié du GPU, partagé avec d'autres services. Le gabarit ChatML et le token de fin sont lus dans le dossier du modèle. L'API suit le format d'OpenAI et permet d'imposer un schéma JSON à la réponse avec `response_format`.
+- **Panne de vLLM** : l'API continue de répondre, avec les règles seules.
 
 ### vLLM sur Cloud Run
 

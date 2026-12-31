@@ -1,0 +1,7 @@
+# Seuls ces fichiers entrent dans l'image : ni données, ni modèles, ni secrets
+*
+!pyproject.toml
+!uv.lock
+!mlops/*.py
+!mlops/*.json
+mlops/evaluate_agent.py
