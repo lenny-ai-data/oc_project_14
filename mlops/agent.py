@@ -17,6 +17,8 @@ from mlops.rules import LEVELS, MOTIFS, evaluate_rules, most_urgent
 
 # --- CONSTANTES ----------------------------------
 VLLM_URL = os.environ.get("VLLM_URL", "http://localhost:8000")
+# Sur Cloud Run, Google fournit à chaque service un jeton qui prouve son identité
+IDENTITY_URL = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity"
 MODEL_NAME = "chsa-triage"
 TIMEOUT_SECONDS = 30
 SEED = 42
@@ -52,10 +54,20 @@ llm_state = {"last_answer": None}
 
 
 # --- FONCTIONS ----------------------------------
+def identity_header() -> dict[str, str]:
+    """Jeton d'identité exigé par le vLLM privé de Cloud Run, rien pour un vLLM local."""
+    if not VLLM_URL.startswith("https://"):
+        return {}
+    google = {"Metadata-Flavor": "Google"}
+    response = requests.get(IDENTITY_URL, params={"audience": VLLM_URL}, headers=google, timeout=5)
+    response.raise_for_status()
+    return {"Authorization": f"Bearer {response.text}"}
+
+
 def call_vllm(method: str, path: str, **options) -> requests.Response:
     """Appel à vLLM, qui note l'heure de la réponse ou l'oublie en cas d'échec."""
     try:
-        response = requests.request(method, f"{VLLM_URL}{path}", **options)
+        response = requests.request(method, f"{VLLM_URL}{path}", headers=identity_header(), **options)
         response.raise_for_status()
     except requests.RequestException:
         llm_state["last_answer"] = None

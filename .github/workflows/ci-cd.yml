@@ -1,0 +1,58 @@
+# Tests sur chaque branche ; déploiement sur Cloud Run depuis main seulement
+name: CI/CD
+
+on:
+  push:
+
+# Aucun droit par défaut sur le dépôt, à part le lire
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # Sans PyTorch : vLLM est simulé dans les tests
+      - run: uv sync --frozen --only-group api --only-group test
+      - run: uv run --no-sync ruff check .
+      - run: uv run --no-sync ruff format --check mlops tests
+      - run: uv run --no-sync pytest
+
+  deploy:
+    needs: tests
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Un seul déploiement à la fois, jamais interrompu
+    concurrency:
+      group: deploy
+    permissions:
+      contents: read
+      # Jeton GitHub échangé contre un accès Google temporaire : aucune clé stockée
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Historique complet, pour comparer avec le déploiement précédent
+          fetch-depth: 0
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: projects/51335863076/locations/global/workloadIdentityPools/github/providers/github
+          service_account: github-deploy@chsa-triage-p14.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - run: gcloud auth configure-docker europe-west1-docker.pkg.dev --quiet
+      # Chaque déploiement de vLLM allume le GPU : seulement si le modèle ou ses réglages changent
+      - name: Déployer vLLM si besoin
+        env:
+          PREVIOUS: ${{ github.event.before }}
+        run: |
+          if git diff --quiet "$PREVIOUS" HEAD -- mlops/deploy_vllm.sh; then
+            echo "Modèle inchangé"
+          else
+            mlops/deploy_vllm.sh
+          fi
+      - name: Déployer et vérifier l'API
+        run: mlops/deploy_api.sh

@@ -292,7 +292,7 @@ L'interface s'ouvre ensuite sur http://localhost:5000. Avec VS Code Remote SSH, 
 `models/final/`, avec le tokenizer et le gabarit ChatML (`chat_template.jinja`). Il le recharge depuis le disque, comme
 le fera vLLM, pour vérifier qu'il répond à un cas de triage, puis publie le dossier et la [fiche](model_card.md). Les
 adaptateurs sont joints dans `adapters/sft/` et `adapters/dpo/` : celui du DPO s'applique au modèle SFT fusionné, pas au
-modèle de base.
+modèle de base. Le dépôt Hugging Face, créé en privé, a été rendu public à la main le 30 décembre 2026.
 
 ## Fichiers
 

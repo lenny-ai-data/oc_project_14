@@ -1,6 +1,23 @@
 # P14 - Agent de triage médical
 
-POC d'un agent IA d'aide au triage aux urgences pour le Centre Hospitalier Saint-Aurélien (CHSA) : modèle Qwen3-1.7B-Base affiné par SFT avec LoRA, puis aligné par DPO.
+POC d'un agent IA d'aide au triage aux urgences pour le Centre Hospitalier Saint-Aurélien (CHSA) : modèle Qwen3-1.7B-Base affiné par SFT avec LoRA, puis aligné par DPO. Application de démonstration déployée via Google Cloud Run.
+
+## Synthèse
+
+Le soignant décrit un cas, choisit un motif et répond à quelques questions fermées. L'agent propose un niveau d'urgence (maximale, modérée ou différée), l'explique et garde une trace. **Des règles écrites fixent le niveau, le modèle ne peut que le relever, et le soignant décide.**
+
+| Mesure sur 20 cas de test fictifs | Résultat |
+|---|---|
+| Urgences vitales ratées par l'agent | 0 sur 7 |
+| Niveaux exacts | 17 sur 20 |
+| Temps de réponse en ligne (p95) | 1,5 s |
+
+**Conclusion** : l'agent est prêt pour une phase de validation avec des soignants, nécessaire avant tout usage sur de vrais patients.
+
+- **Démonstration** : <https://chsa-triage-51335863076.europe-west1.run.app> ([accès et réveil du modèle](#5-utiliser-la-démonstration))
+- **Modèle** : [chsa-triage-qwen3-1.7b](https://huggingface.co/lenny-ai-data/chsa-triage-qwen3-1.7b), public, et sa [fiche](docs/model_card.md)
+- **Dataset** : [chsa-triage-medical-bilingue](https://huggingface.co/datasets/lenny-ai-data/chsa-triage-medical-bilingue), privé, et sa [fiche](docs/dataset_card.md)
+- **Détail par étape** : [données](docs/donnees_etape1.md), [RGPD et traçabilité](docs/rgpd_tracabilite.md), [modèle](docs/explorations_etape2.md), [arbre de triage](docs/arbre_triage.md)
 
 ## Architecture
 
@@ -17,9 +34,10 @@ P14/
 │   ├── evaluate_agent.py  # mise au point de la consigne et mesure de l'agent
 │   ├── api.py             # API FastAPI, contrôle des entrées et trace d'audit
 │   ├── interface.py       # interface de démonstration Gradio, montée dans l'API
-│   └── deploy_vllm.sh     # déploiement du modèle sur Cloud Run
+│   └── *.sh               # mise en place et déploiement sur Google Cloud
 ├── tests/                 # tests de l'agent, de l'API et de l'interface, vLLM simulé
 ├── docs/                  # fiches du dataset et du modèle, détail de chaque étape
+├── .github/workflows/     # pipeline CI/CD
 ├── Dockerfile             # image de l'API et de l'interface
 ├── compose.yaml           # démonstration complète sur la workstation locale : vLLM et API
 └── .env.example           # secrets à définir dans .env, non versionné
@@ -167,7 +185,7 @@ Seuils fixés avant la première mesure sur `test`, le 28 décembre 2026 :
 | Cas sur-évalués | 5 sur 20 au maximum | 3 sur 20 | ✅ |
 | Bon motif parmi les 3 proposés, 4 ordres | 18 sur 20 au minimum | 19 sur 20 | ✅ |
 | Réponses JSON valides | 100 % | 100 % | ✅ |
-| Latence p95 à chaud, en ligne | 5 s au maximum | à mesurer en ligne | |
+| Latence p95 à chaud, en ligne | 5 s au maximum | 1,5 s | ✅ |
 
 Pour le motif, la première mesure, avec un seul ordre, donnait 16 sur 20, sous le seuil. Les 4 ordres ont été ajoutés ensuite et remesurés sur les mêmes cas : ce 19 sur 20 reste à confirmer sur des cas nouveaux.
 
@@ -262,20 +280,120 @@ uv run --env-file .env uvicorn mlops.interface:app --port 8080
 - **vLLM** : image officielle à une version figée, modèle fusionné lu dans `models/final/`, prêt en moins d'une minute. Il utilise au plus la moitié du GPU, partagé avec d'autres services. Le gabarit ChatML et le token de fin sont lus dans le dossier du modèle. L'API suit le format d'OpenAI et permet d'imposer un schéma JSON à la réponse avec `response_format`.
 - **Panne de vLLM** : l'API continue de répondre, avec les règles seules.
 
-### vLLM sur Cloud Run
+### Mise en ligne sur Google Cloud
+
+La démonstration en ligne repose sur deux services Cloud Run, dans le projet `chsa-triage-p14` (Belgique, `europe-west1`) :
+
+| Service | Contenu | Accès | Script |
+|---|---|---|---|
+| `chsa-vllm` | Le modèle, servi par vLLM sur un GPU L4 | Privé, réservé à l'API | `mlops/deploy_vllm.sh` |
+| `chsa-triage` | L'API et l'interface, sans GPU | Public, protégé par une clé (API) et un mot de passe (interface) | `mlops/deploy_api.sh` |
+
+Chaque service a une instance au plus, et aucune au repos. Les étapes 1 à 4 ne se font qu'une fois : ensuite, le pipeline [CI/CD](#cicd) redéploie l'API à chaque push sur `main`, et vLLM si son script a changé.
+
+#### 1. Prérequis
+
+- Docker et `gcloud` installés.
+- Un compte de facturation Google Cloud.
+- Un jeton Hugging Face en lecture seule.
+- Un projet Google Cloud rattaché à la facturation :
 
 ```bash
-mlops/deploy_vllm.sh   # il faut être connecté avec gcloud auth login
+gcloud auth login
+gcloud projects create chsa-triage-p14
+gcloud billing accounts list   # donne l'identifiant du compte de facturation
+gcloud billing projects link chsa-triage-p14 --billing-account <identifiant>
+```
+
+Pour un autre projet, remplacer d'abord le nom `chsa-triage-p14` et le numéro `51335863076` dans les trois scripts de `mlops/` et dans `.github/workflows/ci-cd.yml`.
+
+#### 2. Mise en place
+
+Depuis la racine du dépôt :
+
+```bash
+mlops/setup_gcloud.sh
+```
+
+Le script demande le jeton Hugging Face, puis crée :
+
+- **Les secrets**, dans Secret Manager : clé de l'API et mot de passe de l'interface, tirés au hasard, et jeton Hugging Face.
+- **Le dépôt d'images** `triage`, dans Artifact Registry.
+- **Trois comptes de service**, avec le minimum de droits : `api-run` pour l'API, `vllm-run` pour vLLM, `github-deploy` pour le pipeline.
+- **L'accès de GitHub**, sans clé, réservé à la branche `main` de ce dépôt.
+- **Le service vLLM**, déployé à la fin car l'API doit être autorisée à l'appeler.
+
+#### 3. vLLM
+
+La mise en place l'a déjà déployé. On ne relance le script que pour changer de modèle ou de réglages :
+
+```bash
+mlops/deploy_vllm.sh
 ```
 
 - **Modèle** : même image vLLM qu'en local. Le modèle est téléchargé depuis Hugging Face au démarrage, à la version `MODEL_REVISION` écrite dans le script.
-- **Accès** : une requête sans autorisation reçoit une erreur 403, sans réveiller le GPU.
+- **Accès** : une requête sans autorisation reçoit une erreur 403, sans réveiller le GPU. L'API s'identifie avec son compte de service.
 - **Coût** : environ 1,05 $ par heure d'instance allumée, sans redondance de zone. Sans requête, l'instance s'éteint et n'est plus facturée. Une alerte de budget prévient à 10, 25 et 40 €, sans couper le service.
 
-Mesures du 28 décembre 2026, réseau depuis la workstation locale compris :
+#### 4. API et interface
+
+```bash
+mlops/deploy_api.sh
+```
+
+Le script construit l'image du `Dockerfile`, la publie, la déploie, puis vérifie que l'API répond et refuse un appel sans clé.
+
+**La première fois, cette vérification échoue avec une erreur 403** : le service n'est pas encore public. On l'ouvre avec cette commande, et le réglage est conservé aux déploiements suivants :
+
+```bash
+gcloud run services add-iam-policy-binding chsa-triage --project chsa-triage-p14 --region europe-west1 \
+  --member allUsers --role roles/run.invoker
+```
+
+#### 5. Utiliser la démonstration
+
+L'interface est sur <https://chsa-triage-51335863076.europe-west1.run.app> (utilisateur `chsa`). Le mot de passe et la clé se lisent dans Secret Manager :
+
+```bash
+gcloud secrets versions access 1 --secret demo-password --project chsa-triage-p14
+gcloud secrets versions access 1 --secret api-key --project chsa-triage-p14
+```
+
+La trace d'audit est dans Cloud Logging, avec le filtre `jsonPayload.type="audit"`.
+
+Après une période sans visite, le modèle est éteint. Il se réveille en 4 min 10 (1 mesure), par le bouton de l'interface ou à la première demande.
+
+#### Mesures
+
+Mesures du 28 décembre 2026, réseau depuis la workstation locale compris.
+
+vLLM seul :
 
 | Mesure | Résultat |
 |---|---|
 | Démarrage à froid | 230 et 281 s (2 mesures) |
 | 100 tokens, médiane sur 20 appels | 1,6 s |
 | 100 tokens, 8 appels simultanés | 1,7 s |
+
+API, modèle réveillé :
+
+| | Médiane | p95 |
+|---|---|---|
+| `/motifs`, un appel à la fois | 0,24 s | 0,25 s |
+| `/triage`, un appel à la fois | 1,13 s | 1,31 s |
+| `/motifs`, 8 appels simultanés | 0,79 s | 1,06 s |
+| `/triage`, 8 appels simultanés | 1,26 s | 1,54 s |
+
+## CI/CD
+
+Le pipeline [.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml) se lance à chaque push :
+
+1. **Tests**, sur toutes les branches : contrôle du code, mise en forme, tests avec 90 % de couverture au minimum.
+2. **Déploiement**, sur `main` et seulement si les tests passent : image de l'API construite, publiée et déployée. vLLM n'est redéployé que si `mlops/deploy_vllm.sh` a changé, car cela allume le GPU.
+3. **Vérification** : l'API en ligne doit répondre, et refuser un appel sans clé.
+
+Aucune clé Google n'est stockée dans GitHub : le pipeline reçoit un accès temporaire, réservé à la branche `main` de ce dépôt. Son compte peut publier l'image et déployer, mais pas lire les secrets.
+
+**Changer de version du modèle** : modifier `MODEL_REVISION` dans `mlops/deploy_vllm.sh`, mesurer la nouvelle version avec `mlops.evaluate_agent`, puis fusionner dans `main`.
+
+**Revenir en arrière** : annuler le commit, ou rediriger le trafic vers la révision précédente avec `gcloud run services update-traffic`.

@@ -1,6 +1,9 @@
 """Agent : le LLM ne peut que relever le niveau des règles, et seulement s'il est constant."""
 
 # --- IMPORT MODULES ----------------------------------
+from types import SimpleNamespace
+
+from mlops import agent
 from mlops.agent import suggest_motifs, triage
 
 
@@ -28,6 +31,15 @@ def test_llm_down(vllm):
     assert suggest_motifs("Toux") == []
     assert triage("Toux", "autre", {})["level"] is None
     assert triage("Toux", "autre", {"respiration": "oui"})["level"] == "maximale"
+
+
+def test_private_vllm(vllm, monkeypatch):
+    """Jeton d'identité envoyé au vLLM privé de Cloud Run seulement."""
+    assert agent.llm_ready() and vllm.headers == {}
+    token = SimpleNamespace(text="jeton", raise_for_status=lambda: None)
+    monkeypatch.setattr(agent.requests, "get", lambda *args, **options: token)
+    monkeypatch.setattr(agent, "VLLM_URL", "https://vllm.exemple")
+    assert agent.llm_ready() and vllm.headers == {"Authorization": "Bearer jeton"}
 
 
 def test_motif_order_bias(vllm):

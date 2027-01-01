@@ -28,8 +28,10 @@ class FakeVllm:
         self.motifs = {"souffle": 0.3, "poitrine": 0.2, "fievre": 0.1}
         self.first_option_bonus = 0.0
         self.questions = []
+        self.headers = {}
 
-    def request(self, method: str, url: str, json: dict | None = None, **options) -> SimpleNamespace:
+    def request(self, method: str, url: str, json: dict | None = None, headers: dict | None = None, **options):
+        self.headers = headers
         if self.down:
             raise requests.ConnectionError("vLLM arrêté")
         choice = self.answer(json) if json else None

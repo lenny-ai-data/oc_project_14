@@ -1,6 +1,6 @@
 # Traçabilité des données et note RGPD
 
-Projet P14, POC d'agent de triage médical pour le CHSA. Ce document trace chaque transformation du dataset (livrable 1) et justifie le traitement au regard du RGPD. Version du 2026-12-19.
+Projet P14, POC d'agent de triage médical pour le CHSA. Ce document trace chaque transformation du dataset (livrable 1) et justifie le traitement au regard du RGPD. Version du 2027-01-01.
 
 ## 1. Trace des transformations
 
@@ -94,11 +94,11 @@ L'anonymisation n'est donc pas parfaite. Le RGPD ne considère des données comm
 
 - **Pour le POC, la protection des patients l'emporte** sur la qualité des termes médicaux. Le risque restant est faible : des prénoms isolés, issus de questions que leurs auteurs ont eux-mêmes publiées en ligne et déjà présentes dans les jeux sources publics.
 - **Publication en dépôt privé.** Le dataset est publié dans un dépôt privé sur Hugging Face, pas en accès libre.
-- **Note de contrôle interne non publiée.** La note `data/anonymisation_controle.md` montre les valeurs d'origine. Elle n'est pas versionnée et reste sur la station de travail.
+- **Note de contrôle interne non publiée.** La note `data/anonymisation_controle.md` montre les valeurs d'origine. Elle n'est pas versionnée et reste sur la workstation locale.
 
 ### Durée de conservation
 
-Les données sont conservées le temps du POC et de son évaluation. Les sources brutes et les fichiers intermédiaires (`data/`) restent sur la station de travail, hors dépôt Git, et sont supprimés à la fin du projet. Ils peuvent être régénérés à tout moment depuis les sources publiques.
+Les données sont conservées le temps du POC et de son évaluation. Les sources brutes et les fichiers intermédiaires (`data/`) restent sur la workstation locale, hors dépôt Git, et sont supprimés à la fin du projet. Ils peuvent être régénérés à tout moment depuis les sources publiques.
 
 ### Avant un passage en production
 
