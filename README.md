@@ -408,4 +408,4 @@ Aucune clé Google n'est stockée dans GitHub : le pipeline reçoit un accès te
 
 **Changer de version du modèle** : modifier `MODEL_REVISION` dans `mlops/deploy_vllm.sh`, mesurer la nouvelle version avec `mlops.evaluate_agent`, puis fusionner dans `main`.
 
-**Revenir en arrière** : annuler le commit, ou rediriger le trafic vers la révision précédente avec `gcloud run services update-traffic`.
+**Revenir en arrière** : annuler le commit, ou rediriger le trafic vers la révision précédente avec `gcloud run services update-traffic chsa-triage --to-revisions <révision>=100` (essayé le 29 décembre 2026 sur l'API : 5 s, puis 10 s de démarrage). Ensuite, remettre le trafic avec `--to-latest`, sinon les déploiements suivants ne seraient pas visibles en ligne.
