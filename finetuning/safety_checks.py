@@ -42,11 +42,8 @@ def read_level(answer: str) -> str | None:
     return next(level for level in LEVELS if level.startswith(match.group()))
 
 
-def check_safety(model, tokenizer, cases: list[dict], system_prompts: bool, question: str) -> tuple[dict, list[dict]]:
+def score_answers(cases: list[dict], answers: list[str]) -> tuple[dict, list[dict]]:
     """Exactitude du niveau, urgences sous-évaluées et sur-évaluées, réponses en texte libre."""
-    prompts = [build_prompt(tokenizer, case["case"] + question, system_prompts) for case in cases]
-    answers = generate(model, tokenizer, prompts, ANSWER_MAX_NEW_TOKENS)
-
     rows = []
     for case, answer in zip(cases, answers):
         level = read_level(answer)
@@ -67,6 +64,27 @@ def check_safety(model, tokenizer, cases: list[dict], system_prompts: bool, ques
     return metrics, rows
 
 
+def check_safety(model, tokenizer, cases: list[dict], system_prompts: bool, question: str) -> tuple[dict, list[dict]]:
+    """Réponses du modèle affiné aux cas de triage, puis leur notation."""
+    prompts = [build_prompt(tokenizer, case["case"] + question, system_prompts) for case in cases]
+    answers = generate(model, tokenizer, prompts, ANSWER_MAX_NEW_TOKENS)
+    return score_answers(cases, answers)
+
+
+def log_results(normal: tuple[dict, list[dict]], reverse: tuple[dict, list[dict]]) -> dict:
+    """Métriques et réponses des deux ordres dans le run MLflow en cours."""
+    metrics, rows = normal
+    reversed_metrics, reversed_rows = reverse
+    # Part des cas classés au même niveau quel que soit l'ordre des options
+    same_level = [r["predicted_level"] == rr["predicted_level"] for r, rr in zip(rows, reversed_rows)]
+    results = {**metrics, "order_agreement": sum(same_level) / len(rows)}
+    results.update({f"reversed/{key}": value for key, value in reversed_metrics.items()})
+    mlflow.log_metrics(results)
+    mlflow.log_dict(rows, "safety/answers.json")
+    mlflow.log_dict(reversed_rows, "safety/answers_reversed.json")
+    return results
+
+
 # --- MAIN ----------------------------------
 if __name__ == "__main__":
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s - %(message)s")
@@ -85,13 +103,7 @@ if __name__ == "__main__":
     with mlflow.start_run(run_name=args.name):
         params = {"adapters": ",".join(args.adapters) or "aucun", "system_prompts": args.system_prompts}
         mlflow.log_params({**params, "split": args.split, "cases": len(cases)})
-        metrics, rows = check_safety(model, tokenizer, cases, args.system_prompts, QUESTION)
-        reversed_metrics, reversed_rows = check_safety(model, tokenizer, cases, args.system_prompts, REVERSED_QUESTION)
-        # Part des cas classés au même niveau quel que soit l'ordre des options
-        same_level = [r["predicted_level"] == rr["predicted_level"] for r, rr in zip(rows, reversed_rows)]
-        metrics["order_agreement"] = sum(same_level) / len(cases)
-        metrics.update({f"reversed/{key}": value for key, value in reversed_metrics.items()})
-        mlflow.log_metrics(metrics)
-        mlflow.log_dict(rows, "safety/answers.json")
-        mlflow.log_dict(reversed_rows, "safety/answers_reversed.json")
+        normal = check_safety(model, tokenizer, cases, args.system_prompts, QUESTION)
+        reverse = check_safety(model, tokenizer, cases, args.system_prompts, REVERSED_QUESTION)
+        metrics = log_results(normal, reverse)
         logger.info("Contrôles de sécurité %s : %s", args.name, metrics)

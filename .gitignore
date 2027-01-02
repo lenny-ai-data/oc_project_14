@@ -7,3 +7,6 @@ projet/
 CONSIGNE.md
 mlruns/
 models/
+.coverage
+.pytest_cache/
+.ruff_cache/

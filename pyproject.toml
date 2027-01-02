@@ -22,9 +22,27 @@ dependencies = [
     "trl",
 ]
 
+[dependency-groups]
+# Agent et API, installables sans les dependances d'entrainement
+api = ["fastapi", "gradio", "requests", "uvicorn"]
+test = ["pytest", "pytest-cov", "ruff"]
+
 [tool.uv]
 package = false
+default-groups = ["api", "test"]
 
 [tool.uv.sources]
 fr-core-news-md = { url = "https://github.com/explosion/spacy-models/releases/download/fr_core_news_md-3.8.0/fr_core_news_md-3.8.0-py3-none-any.whl" }
 en-core-web-md = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_md-3.8.0/en_core_web_md-3.8.0-py3-none-any.whl" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "--cov=mlops --cov-report=term-missing --cov-fail-under=90"
+
+[tool.coverage.run]
+# Mesure clinique lancée à la main, avec le vrai modèle
+omit = ["mlops/evaluate_agent.py"]
+
+[tool.ruff]
+line-length = 120

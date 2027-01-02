@@ -54,8 +54,8 @@ s'arrêterait pas. Rendre ces lignes entraînables (`trainable_token_indices` de
 tête de sortie fusionnée contourne PEFT.
 
 Le gabarit est donc un ChatML sans balises `<think>` où la réponse de l'assistant se termine par `<|endoftext|>`, que
-le modèle sait produire. `<|im_start|>` / `<|im_end|>` ne délimitent que les messages en entrée. vLLM devra arrêter
-la génération sur `<|endoftext|>` et utiliser le gabarit enregistré avec le modèle.
+le modèle sait produire. `<|im_start|>` / `<|im_end|>` ne délimitent que les messages en entrée. vLLM arrête
+la génération sur `<|endoftext|>` et utilise le gabarit enregistré avec le modèle.
 
 ### Consignes système par type de tâche
 
@@ -192,8 +192,8 @@ défaut sans le supprimer.
    de paramètres et aucune donnée de triage dans les sources, ces limites sont attendues et les contrôles de
    sécurité les chiffrent.
 3. **À l'étape 3, la sécurité vient de l'agent** : sortie JSON imposée par vLLM, définition de chaque niveau dans la
-   consigne, règle déterministe « signe de gravité ou doute → niveau supérieur ». De nouveaux cas, jamais vus
-   pendant la mise au point, mesureront le gain.
+   consigne, niveau fixé par des règles que le modèle ne peut que relever. Le gain, mesuré sur les 20 cas `test` dans
+   les deux ordres, est dans le [README](../README.md).
 4. **Pour la model card et la roadmap** : limites chiffrées (QCM au niveau du hasard, sous-triage, dépendance à la forme
    de la question, hallucinations relevées ci-dessus) et pistes d'amélioration (données de triage annotées, réponses
    ouvertes en français, modèle plus grand).
@@ -263,6 +263,14 @@ uv run python -m finetuning.safety_checks --name <modèle> [--adapters <adaptate
 - **Lecture des résultats** : un modèle qui classe tout en urgence maximale ne sous-évalue rien. Le seuil « aucune
   urgence vitale sous-évaluée » se lit donc avec l'exactitude et les sur-évaluations.
 
+`finetuning/safety_ollama.py` pose les mêmes cas, avec la même question et la même notation, à un modèle plus grand
+servi par Ollama, sans fine-tuning et sans mode réflexion (environ 10 minutes). Il ne sert à aucun choix de l'étape 2 :
+
+```bash
+ollama pull qwen3.8:27b
+uv run python -m finetuning.safety_ollama [--model qwen3.8:27b]
+```
+
 ### Suivi MLflow
 
 ```bash
@@ -284,7 +292,7 @@ L'interface s'ouvre ensuite sur http://localhost:5000. Avec VS Code Remote SSH, 
 `models/final/`, avec le tokenizer et le gabarit ChatML (`chat_template.jinja`). Il le recharge depuis le disque, comme
 le fera vLLM, pour vérifier qu'il répond à un cas de triage, puis publie le dossier et la [fiche](model_card.md). Les
 adaptateurs sont joints dans `adapters/sft/` et `adapters/dpo/` : celui du DPO s'applique au modèle SFT fusionné, pas au
-modèle de base.
+modèle de base. Le dépôt Hugging Face, créé en privé, a été rendu public à la main le 30 décembre 2026.
 
 ## Fichiers
 

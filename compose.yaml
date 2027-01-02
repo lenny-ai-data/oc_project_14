@@ -1,0 +1,22 @@
+# Démonstration complète sur la workstation locale : modèle, API et interface
+name: p14
+
+services:
+  vllm:
+    image: vllm/vllm-openai:v0.36.0
+    # La moitié du GPU au plus : il est partagé avec d'autres services
+    command: /model --served-model-name chsa-triage --max-model-len 4096 --gpu-memory-utilization 0.5
+    gpus: all
+    ipc: host
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: ["./models/final:/model:ro"]
+
+  api:
+    build: .
+    environment:
+      VLLM_URL: http://vllm:8000
+      # Lus dans .env, obligatoires
+      API_KEY: ${API_KEY:?à définir dans .env}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?à définir dans .env}
+    # Accessible depuis la machine seulement
+    ports: ["127.0.0.1:8080:8080"]
