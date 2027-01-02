@@ -361,7 +361,19 @@ gcloud secrets versions access 1 --secret api-key --project chsa-triage-p14
 
 La trace d'audit est dans Cloud Logging, avec le filtre `jsonPayload.type="audit"`.
 
-Après une période sans visite, le modèle est éteint. Il se réveille en 4 min 10 (1 mesure), par le bouton de l'interface ou à la première demande.
+Après une période sans visite, tout est éteint :
+
+- **L'API** démarre en 10 à 16 s, donc la première page est lente. Si plusieurs demandes arrivent pendant ce démarrage, Cloud Run peut en abandonner après 10 s avec une erreur 500 (2 sur 3 lors de l'essai du 29 décembre).
+- **Le modèle** se réveille en 3 min 36 à 4 min 10 (2 mesures), par le bouton de l'interface ou à la première demande.
+- **Pendant ce réveil**, une demande attend 30 s puis reçoit une réponse sans LLM : liste complète des motifs, urgence maximale si les règles la détectent, sinon évaluation humaine.
+
+Avant une démonstration, on garde les deux services allumés, puis on remet `--min 0` pour ne plus payer. Avec `--min 1`, la commande réveille le modèle à elle seule et rend la main quand il est prêt (4 min 17 le 30 décembre 2026) :
+
+```bash
+for service in chsa-triage chsa-vllm; do
+  gcloud run services update $service --project chsa-triage-p14 --region europe-west1 --min 1
+done
+```
 
 #### Mesures
 
